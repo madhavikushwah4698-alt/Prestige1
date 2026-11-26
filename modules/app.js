@@ -1558,10 +1558,10 @@ let nextId = 3;
             for (let index = 0; index < 2; index += 1) {
                 name = name
                     .replace(/\b(?:lab|laboratory)\b/gi, ' ')
-                    .replace(/\s*\((?=[A-Z0-9-]*\d)[A-Z][A-Z0-9-]*\)\s*$/i, '')
+                    .replace(/\s*\((?=[A-Z0-9 ()/-]*\d)[A-Z0-9][A-Z0-9 ()/-]*\)\s*$/i, '')
                     .trim();
             }
-            name = name.replace(/[()]/g, ' ');
+            name = name.replace(/[()]/g, ' ').replace(/&/g, ' and ');
             return name.toLowerCase().replace(/\s+/g, ' ').trim();
         }
 
@@ -1673,10 +1673,8 @@ let nextId = 3;
                 ? []
                 : Array.from(document.querySelectorAll('[data-shared-lab-subject]'));
             const subjectMatches = toggles.filter(input => (
-                codeKey
-                    ? input.dataset.sharedLabCode === codeKey
-                        || (!input.dataset.sharedLabCode && input.dataset.sharedLabSubject === nameKey)
-                    : input.dataset.sharedLabSubject === nameKey
+                input.dataset.sharedLabSubject === nameKey
+                    || (codeKey && input.dataset.sharedLabCode === codeKey)
             ));
             // A live checkbox is the freshest choice, including immediately after
             // a click while local or database settings may still be stale.
@@ -1941,6 +1939,13 @@ let nextId = 3;
             }];
         }
 
+        function hasSharedP1P2LabAssignment(slot = {}) {
+            if (!slot.sharedAcrossBatches) return false;
+            return getDashboardSlotAssignments(slot).some(assignment => (
+                assignment.sharedAcrossBatches === true
+            ));
+        }
+
         function getTeacherSlotAssignment(slot = {}, teacherName) {
             const normalizedTeacher = normalizeTeacherName(teacherName);
             return getDashboardSlotAssignments(slot).find(assignment => (
@@ -1972,6 +1977,21 @@ let nextId = 3;
                     return Array.from(subjectLabels).some(label => labLabels.has(label));
                 });
             });
+        }
+
+        function getDashboardLabIdDisplay(slot = {}, course, semester) {
+            if (!/lab/i.test(slot.classType || slot.subject || '')) return '';
+            const assignments = getDashboardSlotAssignments(slot);
+            return assignments.map(assignment => {
+                if (!/lab/i.test(assignment.classType || slot.classType || assignment.subject || '')) return '';
+                const subjectLabel = assignment.subject || assignment.subjectName || slot.subject || '';
+                const labIds = Array.from(new Set(getLabsForSubject(course, semester, subjectLabel)
+                    .map(lab => String(lab.id || '').trim())
+                    .filter(Boolean)));
+                if (!labIds.length) return '';
+                const batch = assignment.batch || (slot.sharedAcrossBatches ? 'P1 + P2' : '');
+                return `${batch ? `${batch} · ` : ''}Lab ID: ${labIds.join(', ')}`;
+            }).filter(Boolean).join(' | ');
         }
 
         function findLabReservationsForSlot(day, slotIndex, lab) {
@@ -3768,7 +3788,7 @@ let nextId = 3;
                 subjectName: requirement.subjectName || '',
                 subjectCode: requirement.subjectCode || '',
                 teacher: requirement.teacher,
-                room: '',
+                room: requirement.room || '',
                 classType: 'Lab',
                 sharedAcrossBatches: true
             }));
@@ -5318,13 +5338,15 @@ let nextId = 3;
                         ? batchTeachers.map(assignment => `${assignment.batch}: ${assignment.teacher || 'Faculty not assigned'}${assignment.room ? ` · ${assignment.room}` : ''}`).join(' / ')
                         : slotData?.teacher || '';
                     const teacherLine = teacherText ? `<div class="slot-teacher">${escapeHtml(teacherText)}</div>` : '';
+                    const labIdText = isLabSlot ? getDashboardLabIdDisplay(slotData, dashboardCourse, semester) : '';
+                    const labIdLine = labIdText ? `<div class="slot-lab-id">${escapeHtml(labIdText)}</div>` : '';
                     const batchScope = slotData?.sharedAcrossBatches
                         ? '<div class="slot-batch-scope">1 shared lab for both batches</div>'
                         : '';
                     const colspan = run > 1 ? ` colspan="${run}"` : '';
 
                     cells.push(`<td class="${cellClass.join(' ')}"${colspan} onclick="openDashboardEditModal('${day}', ${index}, '${semester}', '${section}')">
-                        <div class="slot-content"><strong>${displayValue}</strong>${batchScope}</div>
+                        <div class="slot-content"><strong>${displayValue}</strong>${labIdLine}${batchScope}</div>
                         ${teacherLine}
                     </td>`);
 
@@ -5738,10 +5760,11 @@ let nextId = 3;
             const schedule = getDashboardTimetableData(dashboardCourse)[semester]?.[section]?.[day] || [];
             const originalValue = schedule[slotIndex];
             const batchAssignments = Array.isArray(slotData.batchAssignments) ? slotData.batchAssignments : [];
+            const sharedAcrossBatches = hasSharedP1P2LabAssignment(slotData);
             const p1Assignment = batchAssignments.find(assignment => assignment.batch === 'P1') || batchAssignments[0];
             const p2Assignment = batchAssignments.find(assignment => assignment.batch === 'P2');
             const subject = p1Assignment?.subject || slotData.subject || (originalValue && originalValue !== '-' && originalValue !== 'Lunch' ? originalValue : '');
-            dashboardTimetableEditing = { day, slotIndex, semester, section, key };
+            dashboardTimetableEditing = { day, slotIndex, semester, section, key, sharedAcrossBatches };
 
             // Populate teacher dropdown with current roster and set selection
             try { populateEditSlotTeacherDropdown(); } catch (e) { console.warn('populateEditSlotTeacherDropdown failed', e); }
@@ -5800,7 +5823,8 @@ let nextId = 3;
             const subjectSelect = document.getElementById('editSlotSubject');
             const selectedOption = subjectSelect?.selectedOptions?.[0];
             const isLab = selectedOption?.dataset?.isLab === 'true';
-            const individualLabRequested = isLab && isManageLabToggleEnabled({
+            const sharedAcrossBatches = isLab && dashboardTimetableEditing.sharedAcrossBatches === true;
+            const individualLabRequested = isLab && !sharedAcrossBatches && isManageLabToggleEnabled({
                 name: subjParts.name || rawSubject,
                 code: subjParts.code,
                 course: dashboardCourse,
@@ -5811,7 +5835,7 @@ let nextId = 3;
             let subjPartsForSlot = subjParts;
             let teacher = document.getElementById('editSlotTeacher').value.trim();
             let room = document.getElementById('editSlotRoom').value.trim();
-            const isPairedLab = isLab && !individualLabRequested;
+            const isPairedLab = isLab && !individualLabRequested && !sharedAcrossBatches;
             let p2Subject = '';
             let p2SubjectParts = null;
             let p2Teacher = '';
@@ -5958,11 +5982,19 @@ let nextId = 3;
                 studentNumber: document.getElementById('editSlotStudentNumber').value.trim(),
                 academicSession: document.getElementById('editSlotAcademicSession').value.trim() || '2025-2026',
                 classType: isLab ? 'Lab' : 'Lecture',
-                sharedAcrossBatches: false,
+                sharedAcrossBatches: Boolean(sharedAcrossBatches),
                 pairedAcrossBatches: Boolean(isPairedLab),
                 individualLab: Boolean(individualLabRequested)
             };
             if (isPairedLab) slotInfo.batchAssignments = batchAssignments;
+            else if (sharedAcrossBatches) {
+                slotInfo.batchAssignments = createDashboardSharedLabBatchAssignments({
+                    subjectName: subjPartsForSlot.name || '',
+                    subjectCode: subjPartsForSlot.code || '',
+                    teacher,
+                    room
+                });
+            }
 
             slotDataStore[key] = slotInfo;
             setDashboardScheduleCellValue(dashboardCourse, sem, sec, day, slotIndex, subject);
@@ -6058,24 +6090,27 @@ let nextId = 3;
                 course: dashboardCourse,
                 semester: dashboardTimetableEditing?.semester || dashboardTimetableState.currentSemester
             });
+            const isSharedAcrossBatches = isLab && dashboardTimetableEditing?.sharedAcrossBatches === true;
             ['editSlotSingleSubjectRow', 'editSlotSingleTeacherRow', 'editSlotSingleRoomRow'].forEach(id => {
                 const row = document.getElementById(id);
                 if (row) row.hidden = false;
             });
             ['editSlotP2SubjectRow', 'editSlotP2TeacherRow', 'editSlotP2RoomRow'].forEach(id => {
                 const row = document.getElementById(id);
-                if (row) row.hidden = !isLab || isIndividualLab;
+                if (row) row.hidden = !isLab || isIndividualLab || isSharedAcrossBatches;
             });
             const p1SubjectLabel = document.querySelector('label[for="editSlotSubject"]');
             const p1TeacherLabel = document.querySelector('label[for="editSlotTeacher"]');
             const p1RoomLabel = document.querySelector('label[for="editSlotRoom"]');
-            if (p1SubjectLabel) p1SubjectLabel.textContent = isLab && !isIndividualLab ? 'P1 Lab Subject' : 'Subject';
-            if (p1TeacherLabel) p1TeacherLabel.textContent = isLab && !isIndividualLab ? 'P1 Teacher' : 'Teacher';
-            if (p1RoomLabel) p1RoomLabel.textContent = isLab && !isIndividualLab ? 'P1 Lab Room' : 'Room Number';
+            if (p1SubjectLabel) p1SubjectLabel.textContent = isSharedAcrossBatches ? 'Shared Lab Subject (P1 + P2)' : isLab && !isIndividualLab ? 'P1 Lab Subject' : 'Subject';
+            if (p1TeacherLabel) p1TeacherLabel.textContent = isSharedAcrossBatches ? 'Shared Faculty (P1 + P2)' : isLab && !isIndividualLab ? 'P1 Teacher' : 'Teacher';
+            if (p1RoomLabel) p1RoomLabel.textContent = isSharedAcrossBatches ? 'Shared Lab Room (P1 + P2)' : isLab && !isIndividualLab ? 'P1 Lab Room' : 'Room Number';
             const hint = document.getElementById('editSlotLabAssignmentHint');
             if (hint) {
                 hint.hidden = !isLab;
-                hint.textContent = isIndividualLab
+                hint.textContent = isSharedAcrossBatches
+                    ? 'This lab assignment is shared by P1 and P2; one subject, faculty member, and lab room will be saved for both batches.'
+                    : isIndividualLab
                     ? 'This subject is configured as an individual lab without P1/P2 pairing.'
                     : 'Individual lab is OFF: assign different lab subjects, teachers, and rooms to P1 and P2.';
             }
@@ -6098,7 +6133,7 @@ let nextId = 3;
             sel.appendChild(placeholder);
 
             const activeCourse = dashboardCourse || document.getElementById('time-setting-course')?.value || 'B.Tech';
-            const activeSemester = dashboardTimetableState?.currentSemester || document.getElementById('time-setting-current-semester')?.value || 'semester1';
+            const activeSemester = dashboardTimetableEditing?.semester || dashboardTimetableState?.currentSemester || document.getElementById('time-setting-current-semester')?.value || 'semester1';
             const list = Array.isArray(subjectCatalog) ? subjectCatalog.slice() : [];
             const filtered = list.filter((item) => {
                 const matchesCourse = typeof item.course === 'string' && item.course === activeCourse;
@@ -6181,16 +6216,12 @@ let nextId = 3;
             if (!t0) return { name: '', code: '' };
             let t = t0;
 
-            // parentheses tokens
-            const parenMatch = t.match(/\(([^)]+)\)/g);
-            if (parenMatch && parenMatch.length) {
-                for (let i = parenMatch.length - 1; i >= 0; i--) {
-                    const token = parenMatch[i].replace(/[()]/g, '').trim();
-                    if (/[A-Za-z].*\d|\d.*[A-Za-z]|[A-Za-z]{1,}\s*\d{2,}/.test(token)) {
-                        const codeText = token;
-                        t = t.replace(parenMatch[i], '').replace(/\s{2,}/g, ' ').replace(/[-:\s]+$/, '').replace(/^[-:\s]+/, '').trim();
-                        return { name: t, code: codeText };
-                    }
+            // A subject code can itself contain parentheses, such as 703(B).
+            const trailingCode = t.match(/^(.*?)\s*\((.+)\)\s*$/);
+            if (trailingCode) {
+                const codeText = trailingCode[2].trim();
+                if (/^(?=[A-Za-z0-9 ()/-]*\d)[A-Za-z0-9][A-Za-z0-9 ()/-]*$/.test(codeText)) {
+                    return { name: trailingCode[1].trim(), code: codeText };
                 }
             }
 

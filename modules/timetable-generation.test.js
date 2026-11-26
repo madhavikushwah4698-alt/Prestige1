@@ -453,6 +453,40 @@ const isNotSavedSharedLabSubject = vm.runInNewContext(
   `(${extractFunction('isSharedLabSubject')})`,
   { sharedLabSubjectKey, sharedLabSubjectCodeKey, localStorage: undefined, sharedLabSubjects: {} }
 );
+const parseEditSubjectIdentity = vm.runInNewContext(`(${extractFunction('extractSubjectNameAndCodeGlobal')})`);
+const mtechEditSubject = parseEditSubjectIdentity('Advanced Systems (MCS-503 (A))');
+assert.deepEqual(JSON.parse(JSON.stringify(mtechEditSubject)), {
+  name: 'Advanced Systems',
+  code: 'MCS-503 (A)'
+}, 'Edit subject parsing should preserve M.Tech codes that include a spaced parenthesized suffix.');
+assert.equal(sharedLabSubjectName('Advanced Systems Lab (MCS-503 (A))'), 'advanced systems');
+const mtechToggle = {
+  dataset: {
+    sharedLabSubject: sharedLabSubjectKey({ ...mtechEditSubject, course: 'M.Tech', semester: 'semester2' }),
+    sharedLabCode: sharedLabSubjectCodeKey({ ...mtechEditSubject, course: 'M.Tech', semester: 'semester2' })
+  },
+  checked: true
+};
+const isMtechLabToggleEnabled = createManageLabToggleChecker(isNotSavedSharedLabSubject, [mtechToggle]);
+assert.equal(isMtechLabToggleEnabled({ ...mtechEditSubject, course: 'M.Tech', semester: 'semester2' }), true,
+  'The Edit modal should resolve M.Tech Manage Lab configuration using the parsed subject code and scope.');
+const mtechSubjectNameKey = sharedLabSubjectKey({ ...mtechEditSubject, course: 'M.Tech', semester: 'semester2' });
+const mtechSubjectCodeKey = sharedLabSubjectCodeKey({ ...mtechEditSubject, course: 'M.Tech', semester: 'semester2' });
+const isSavedMtechToggleEnabled = vm.runInNewContext(
+  `(${extractFunction('isSharedLabSubject')})`,
+  {
+    sharedLabSubjectKey,
+    sharedLabSubjectCodeKey,
+    localStorage: undefined,
+    sharedLabSubjects: { [mtechSubjectNameKey]: true, [mtechSubjectCodeKey]: true }
+  }
+);
+assert.equal(createManageLabToggleChecker(isSavedMtechToggleEnabled)(
+  { ...mtechEditSubject, course: 'M.Tech', semester: 'semester2' }
+), true, 'A refreshed M.Tech editor should read the saved Manage Lab setting for its course and semester.');
+assert.equal(createManageLabToggleChecker(isSavedMtechToggleEnabled)(
+  { ...mtechEditSubject, course: 'B.Tech', semester: 'semester2' }
+), false, 'An M.Tech toggle must not leak into B.Tech for the same subject code.');
 const cocubesManageLabToggle = {
   dataset: {
     sharedLabSubject: sharedLabSubjectKey({ name: 'Cocubes Coding (CS-605) Lab', course: 'B.Tech', semester: 'semester6' }),
@@ -596,6 +630,57 @@ const getDashboardSlotAssignments = vm.runInNewContext(
   `(${extractFunction('getDashboardSlotAssignments')})`,
   { normalizeSubjectValue: value => String(value || '').trim().toLowerCase(), normalizeTeacherName, normalizeLabSubjectValue: value => String(value || '').trim().toLowerCase(), sharedLabSubjectName }
 );
+const persistedLabCatalogForDashboard = JSON.parse(JSON.stringify([
+  {
+    id: 'M-LAB-12',
+    subjects: [{ label: 'Data Analytics Lab (MCS-503 (A))', course: 'M.Tech', semester: 'semester2' }]
+  },
+  {
+    id: 'M-LAB-13',
+    subjects: [{ label: 'Network Lab (MCS-504)', course: 'M.Tech', semester: 'semester2' }]
+  },
+  {
+    id: 'B-LAB-12',
+    subjects: [{ label: 'Data Analytics Lab (MCS-503 (A))', course: 'B.Tech', semester: 'semester2' }]
+  }
+]));
+const getDashboardLabIdDisplay = vm.runInNewContext(
+  `(() => {
+    ${extractFunction('getLabTimetableSubjects')};
+    ${extractFunction('normalizeLabSubjectValue')};
+    ${extractFunction('getSubjectLabelSet')};
+    ${extractFunction('getLabsForSubject')};
+    ${extractFunction('getDashboardSlotAssignments')};
+    ${extractFunction('getDashboardLabIdDisplay')};
+    return getDashboardLabIdDisplay;
+  })()`,
+  {
+    labCatalog: persistedLabCatalogForDashboard,
+    normalizeSubjectValue,
+    normalizeTeacherName,
+    sharedLabSubjectName,
+    extractSubjectNameAndCodeGlobal: parseEditSubjectIdentity
+  }
+);
+assert.equal(getDashboardLabIdDisplay({
+  subject: 'Data Analytics (MCS-503 (A))',
+  subjectName: 'Data Analytics',
+  subjectCode: 'MCS-503 (A)',
+  teacher: 'Faculty A',
+  classType: 'Lab',
+  sharedAcrossBatches: true
+}, 'M.Tech', 'semester2'), 'P1 + P2 · Lab ID: M-LAB-12',
+'A shared M.Tech lab should display its configured Lab ID for both batches, independent of room number.');
+assert.equal(getDashboardLabIdDisplay({
+  classType: 'Lab',
+  batchAssignments: [
+    { batch: 'P1', subject: 'Data Analytics (MCS-503 (A))', subjectName: 'Data Analytics', subjectCode: 'MCS-503 (A)', teacher: 'Faculty A', room: 'Room 1' },
+    { batch: 'P2', subject: 'Network (MCS-504)', subjectName: 'Network', subjectCode: 'MCS-504', teacher: 'Faculty B', room: 'Room 2' }
+  ]
+}, 'M.Tech', 'semester2'), 'P1 · Lab ID: M-LAB-12 | P2 · Lab ID: M-LAB-13',
+'Separate P1 and P2 lab assignments should display the Lab ID mapped to each subject.');
+assert.match(extractFunction('renderDashboardTimetable'), /getDashboardLabIdDisplay\(slotData, dashboardCourse, semester\)/,
+  'The dashboard timetable renderer should display Lab IDs for each course and semester.');
 assert.deepEqual(
   JSON.parse(JSON.stringify(getDashboardSlotAssignments({
     subject: 'Programming Lab',
@@ -1367,6 +1452,9 @@ function createAutoGeneratorTestHarness(sharedSubjectNames = new Set(), conflict
 
 function createManualSlotTestHarness({
   individual = false,
+  shared = false,
+  course = 'B.Tech',
+  semester = 'semester6',
   conflict = '',
   p2Subject = 'Database Lab (CS-606)',
   p2Teacher = 'Faculty B',
@@ -1403,21 +1491,23 @@ function createManualSlotTestHarness({
       ${extractFunction('sameDashboardLabSubject')};
       ${extractFunction('sharedLabSubjectName')};
       ${extractFunction('normalizeSubjectValue')};
+      ${extractFunction('createDashboardSharedLabBatchAssignments')};
       ${extractFunction('saveDashboardSlot')};
       return saveDashboardSlot;
     })()`,
     {
       dashboardTimetableEditing: {
-        key: 'semester6|sectionA|Monday|0'
+        key: `${semester}|sectionA|Monday|0`,
+        sharedAcrossBatches: shared
       },
-      dashboardCourse: 'B.Tech',
-      dashboardTimetableState: { currentSemester: 'semester6' },
+      dashboardCourse: course,
+      dashboardTimetableState: { currentSemester: semester },
       document: { getElementById: id => elements[id] || null },
       isManageLabToggleEnabled: item => {
         toggleCalls.push(item);
         return isIndividualSelection
-          && item.course === 'B.Tech'
-          && item.semester === 'semester6'
+          && item.course === course
+          && item.semester === semester
           && item.code === 'CS-605';
       },
       normalizeTeacherName: value => String(value || '').trim().toLowerCase(),
@@ -1694,7 +1784,83 @@ function createManualSlotTestHarness({
   assert.equal(manualSharedAssignments.length, 1,
     'A manually saved individual assignment should be exposed once to timetable views and conflict checks.');
 
+  const manualShared = createManualSlotTestHarness({ shared: true, course: 'M.Tech', semester: 'semester2' });
+  assert.deepEqual(JSON.parse(JSON.stringify(manualShared.conflicts)), [],
+    'Editing a shared P1/P2 lab should not require a second lab assignment.');
+  const manualSharedSlot = manualShared.slotDataStore['semester2|sectionA|Monday|0'];
+  assert.equal(manualSharedSlot.sharedAcrossBatches, true);
+  assert.equal(manualSharedSlot.individualLab, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(manualSharedSlot.batchAssignments.map(assignment => ({
+    batch: assignment.batch,
+    subject: assignment.subject,
+    teacher: assignment.teacher,
+    room: assignment.room,
+    sharedAcrossBatches: assignment.sharedAcrossBatches
+  })))), [
+    { batch: 'P1', subject: 'Cocubes Coding (CS-605)', teacher: 'Faculty A', room: 'Lab 1', sharedAcrossBatches: true },
+    { batch: 'P2', subject: 'Cocubes Coding (CS-605)', teacher: 'Faculty A', room: 'Lab 1', sharedAcrossBatches: true }
+  ], 'A shared edit should persist one selected assignment for both P1 and P2.');
+
+  const isSharedP1P2Lab = vm.runInNewContext(
+    `(() => {
+      ${extractFunction('normalizeSubjectValue')};
+      ${extractFunction('normalizeTeacherName')};
+      ${extractFunction('sharedLabSubjectName')};
+      ${extractFunction('normalizeLabSubjectValue')};
+      ${extractFunction('getDashboardSlotAssignments')};
+      ${extractFunction('hasSharedP1P2LabAssignment')};
+      return hasSharedP1P2LabAssignment;
+    })()`,
+    {}
+  );
+  assert.equal(isSharedP1P2Lab(manualSharedSlot), true,
+    'An existing shared allocation should be recognized from its saved P1/P2 assignments.');
+  const refreshedSharedSlot = JSON.parse(JSON.stringify(manualSharedSlot));
+  assert.equal(isSharedP1P2Lab(refreshedSharedSlot), true,
+    'A persisted shared assignment should retain its edit mode after a JSON refresh round trip.');
+  const legacyMtechSharedSlot = {
+    subject: 'Cocubes Coding (CS-605)',
+    subjectName: 'Cocubes Coding',
+    subjectCode: 'CS-605',
+    teacher: 'Faculty A',
+    room: 'Lab 1',
+    classType: 'Lab',
+    sharedAcrossBatches: true
+  };
+  assert.equal(isSharedP1P2Lab(legacyMtechSharedSlot), true,
+    'A M.Tech shared slot saved as one assignment should open in shared P1/P2 mode.');
+  const mtechEditorState = vm.runInNewContext(
+    `(() => {
+      ${extractFunction('normalizeSubjectValue')};
+      ${extractFunction('normalizeTeacherName')};
+      ${extractFunction('sharedLabSubjectName')};
+      ${extractFunction('normalizeLabSubjectValue')};
+      ${extractFunction('getDashboardSlotAssignments')};
+      ${extractFunction('hasSharedP1P2LabAssignment')};
+      ${extractFunction('openDashboardEditModal')};
+      openDashboardEditModal('Monday', 0, 'semester2', 'sectionA');
+      return dashboardTimetableEditing;
+    })()`,
+    {
+      dashboardCourse: 'M.Tech',
+      dashboardTimetableState: { currentSemester: 'semester2', currentSection: 'sectionA' },
+      getDashboardTimetableSlotData: () => ({ 'semester2|sectionA|Monday|0': legacyMtechSharedSlot }),
+      getDashboardTimetableData: () => ({ semester2: { sectionA: { Monday: [legacyMtechSharedSlot.subject] } } }),
+      populateEditSlotTeacherDropdown: () => {},
+      populateEditSlotSubjectDropdown: () => {},
+      setElValue: () => {},
+      initializeDashboardSlotEditor: () => {},
+      updateDashboardSlotEditorMode: () => {},
+      document: { getElementById: id => id === 'dashboardEditModalBackdrop'
+        ? { classList: { add: () => {} } }
+        : { selectedOptions: [{ dataset: {} }] } }
+    }
+  );
+  assert.equal(mtechEditorState.sharedAcrossBatches, true,
+    'M.Tech edit initialization should retain the shared mode from its saved single-assignment slot.');
+
   let editorIndividual = true;
+  const editorModeState = { sharedAcrossBatches: false };
   const editorElements = {
     editSlotSubject: {
       value: 'Cocubes Coding (CS-605)',
@@ -1721,8 +1887,12 @@ function createManualSlotTestHarness({
       },
       dashboardCourse: 'B.Tech',
       dashboardTimetableState: { currentSemester: 'semester6' },
-      dashboardTimetableEditing: { semester: 'semester6' },
-      isManageLabToggleEnabled: () => editorIndividual
+      dashboardTimetableEditing: {
+        semester: 'semester6',
+        get sharedAcrossBatches() { return editorModeState.sharedAcrossBatches; }
+      },
+      isManageLabToggleEnabled: () => editorIndividual,
+      editorModeState
     }
   );
   updateManualEditorMode();
@@ -1736,6 +1906,13 @@ function createManualSlotTestHarness({
   assert.equal(editorElements.editSlotP2TeacherRow.hidden, false);
   assert.equal(editorElements.editSlotP2RoomRow.hidden, false);
   assert.match(editorElements.editSlotLabAssignmentHint.textContent, /different lab subjects/i);
+  editorIndividual = false;
+  editorModeState.sharedAcrossBatches = true;
+  updateManualEditorMode();
+  assert.equal(editorElements.editSlotP2SubjectRow.hidden, true);
+  assert.equal(editorElements.editSlotP2TeacherRow.hidden, true);
+  assert.equal(editorElements.editSlotP2RoomRow.hidden, true);
+  assert.match(editorElements.editSlotLabAssignmentHint.textContent, /shared by P1 and P2/i);
 
   const manualSummary = { innerHTML: '' };
   const renderManualSummary = vm.runInNewContext(
