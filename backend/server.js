@@ -1013,13 +1013,20 @@ async function handleAdmins(req, res, pathname) {
 }
 
 async function handleTimetables(req, res, pathname) {
-  const db = await readDb();
   const auth = requireAuth(req);
   if (!auth) return send(res, 401, { error: 'Login required' });
 
   if (routeKey(req.method, pathname) === 'GET /api/timetables') {
-    return send(res, 200, { timetables: db.timetables });
+    const timetables = await collections.timetables
+      .find({}, { projection: { _id: 0 } })
+      .sort({ id: 1 })
+      .toArray();
+    return send(res, 200, {
+      timetables: timetables.map(stripMongoId)
+    });
   }
+
+  const db = await readDb();
 
   if (routeKey(req.method, pathname) === 'PUT /api/timetables') {
     if (auth.role !== 'admin') return send(res, 403, { error: 'Admin login required' });
