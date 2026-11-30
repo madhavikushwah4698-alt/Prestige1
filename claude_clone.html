@@ -34,6 +34,36 @@
             display: none !important;
         }
 
+        .signup-password-control {
+            position: relative;
+        }
+
+        .signup-password-toggle {
+            position: absolute;
+            top: 50%;
+            right: 12px;
+            display: grid;
+            place-items: center;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: var(--slate);
+            cursor: pointer;
+            transform: translateY(-50%);
+        }
+
+        .signup-password-toggle svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 1.8;
+        }
+
         html.invite-link-pending #screen-signup {
             display: flex !important;
         }
@@ -240,7 +270,12 @@
                     </div>
                     <div class="field">
                         <label>Create password</label>
-                        <input type="password" id="su-password" placeholder="Enter your Passward">
+                        <div class="signup-password-control">
+                            <input type="password" id="su-password" placeholder="Enter your Passward">
+                            <button type="button" class="signup-password-toggle" aria-label="Show password" aria-pressed="false" onclick="toggleSignupPassword()">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
                     </div>
 
                     <button class="btn btn-brass" id="signup-submit-button" onclick="handleSignup()">Submit for approval</button>
@@ -1348,7 +1383,7 @@
         </main>
     </div>
 
-    <script src="modules/app.js?v=faculty-signup-guard-1"></script>
+    <script src="modules/app.js?v=faculty-password-toggle-1"></script>
 
     <div id="teacherTimetableModal" class="modal-backdrop teacher-timetable-modal"
         onclick="closeTeacherTimetableModal()">
