@@ -328,6 +328,7 @@ let nextId = 3;
         let pendingFacultyStatusToken = '';
         let pendingFacultyStatusTimer = null;
         let pendingFacultyRecord = null;
+        let signupInProgress = false;
         const PENDING_FACULTY_STATUS_POLL_INTERVAL_MS = 1000;
         let inviteRegistrationMode = (() => {
             try {
@@ -784,66 +785,84 @@ let nextId = 3;
 
         /* ============ SIGNUP ============ */
         async function handleSignup() {
-            clearErrors();
-            if (inviteRegistrationMode && !currentInviteCode) {
-                const errBox = document.getElementById("signup-error");
-                errBox.textContent = 'This invitation is invalid or expired. Please contact your administrator for a new invite.';
-                errBox.classList.add("show");
-                return;
-            }
-            const name = document.getElementById("su-name").value.trim();
-            const dept = document.getElementById("su-dept").value.trim();
-            const empid = document.getElementById("su-empid").value.trim();
-            const email = document.getElementById("su-email").value.trim().toLowerCase();
-            const password = document.getElementById("su-password").value;
-            const errBox = document.getElementById("signup-error");
-
-            if (!name || !dept || !empid || !email || !password) {
-                errBox.textContent = "Please fill in every field.";
-                errBox.classList.add("show");
-                return;
-            }
-            if (facultyDB.some(u => u.email.toLowerCase() === email)) {
-                errBox.textContent = "An account with this email already exists.";
-                errBox.classList.add("show");
-                return;
-            }
-
-            // If invite code is present, validate it
-            if (currentInviteCode) {
-                const invite = getInviteByCode(currentInviteCode);
-                if (invite && invite.email.toLowerCase() !== email) {
-                    errBox.textContent = "The email does not match the invited email address.";
-                    errBox.classList.add("show");
-                    return;
-                }
+            if (signupInProgress) return;
+            signupInProgress = true;
+            const signupButton = document.getElementById('signup-submit-button');
+            const originalButtonText = signupButton?.textContent || 'Submit for approval';
+            const buttonWasDisabled = signupButton?.disabled || false;
+            if (signupButton) {
+                signupButton.disabled = true;
+                signupButton.textContent = 'Registering...';
             }
 
             try {
-                const result = await apiRequest('/api/faculty/signup', {
-                    method: 'POST',
-                    auth: false,
-                    body: { name, dept, empid, email, password, inviteCode: currentInviteCode }
-                });
-                const record = result.faculty;
-                pendingFacultyStatusToken = result.statusToken || '';
-                pendingFacultyRecord = record;
-                facultyDB.push(record);
-                if (currentInviteCode) {
-                    await loadInvitesFromApi();
-                    currentInviteCode = null;
+                clearErrors();
+                if (inviteRegistrationMode && !currentInviteCode) {
+                    const errBox = document.getElementById("signup-error");
+                    errBox.textContent = 'This invitation is invalid or expired. Please contact your administrator for a new invite.';
+                    errBox.classList.add("show");
+                    return;
                 }
-                ["su-name", "su-dept", "su-empid", "su-email", "su-password"].forEach(id => document.getElementById(id).value = "");
-                updateHeaderStats();
-                renderManageFaculty();
-                startManageFacultyAutoRefresh();
-                showPendingScreen("pending", record);
-                startPendingFacultyStatusChecks();
-                return;
-            } catch (error) {
-                errBox.textContent = error.network ? 'Backend unavailable. Registration was not saved.' : (error.message || 'Unable to submit registration.');
-                errBox.classList.add("show");
-                return;
+                const name = document.getElementById("su-name").value.trim();
+                const dept = document.getElementById("su-dept").value.trim();
+                const empid = document.getElementById("su-empid").value.trim();
+                const email = document.getElementById("su-email").value.trim().toLowerCase();
+                const password = document.getElementById("su-password").value;
+                const errBox = document.getElementById("signup-error");
+
+                if (!name || !dept || !empid || !email || !password) {
+                    errBox.textContent = "Please fill in every field.";
+                    errBox.classList.add("show");
+                    return;
+                }
+                if (facultyDB.some(u => u.email.toLowerCase() === email)) {
+                    errBox.textContent = "An account with this email already exists.";
+                    errBox.classList.add("show");
+                    return;
+                }
+
+                // If invite code is present, validate it
+                if (currentInviteCode) {
+                    const invite = getInviteByCode(currentInviteCode);
+                    if (invite && invite.email.toLowerCase() !== email) {
+                        errBox.textContent = "The email does not match the invited email address.";
+                        errBox.classList.add("show");
+                        return;
+                    }
+                }
+
+                try {
+                    const result = await apiRequest('/api/faculty/signup', {
+                        method: 'POST',
+                        auth: false,
+                        body: { name, dept, empid, email, password, inviteCode: currentInviteCode }
+                    });
+                    const record = result.faculty;
+                    pendingFacultyStatusToken = result.statusToken || '';
+                    pendingFacultyRecord = record;
+                    facultyDB.push(record);
+                    if (currentInviteCode) {
+                        await loadInvitesFromApi();
+                        currentInviteCode = null;
+                    }
+                    ["su-name", "su-dept", "su-empid", "su-email", "su-password"].forEach(id => document.getElementById(id).value = "");
+                    updateHeaderStats();
+                    renderManageFaculty();
+                    startManageFacultyAutoRefresh();
+                    showPendingScreen("pending", record);
+                    startPendingFacultyStatusChecks();
+                    return;
+                } catch (error) {
+                    errBox.textContent = error.network ? 'Backend unavailable. Registration was not saved.' : (error.message || 'Unable to submit registration.');
+                    errBox.classList.add("show");
+                    return;
+                }
+            } finally {
+                signupInProgress = false;
+                if (signupButton) {
+                    signupButton.textContent = originalButtonText;
+                    signupButton.disabled = buttonWasDisabled || (inviteRegistrationMode && !currentInviteCode);
+                }
             }
         }
 

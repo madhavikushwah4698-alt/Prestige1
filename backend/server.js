@@ -100,6 +100,15 @@ async function connectDb() {
     collections = Object.fromEntries(COLLECTION_NAMES.map(name => [name, mongoDb.collection(name)]));
     metaCollection = mongoDb.collection('meta');
 
+    await collections.faculty.createIndex(
+      { normalizedEmail: 1 },
+      {
+        name: 'uniq_faculty_normalized_email',
+        unique: true,
+        partialFilterExpression: { normalizedEmail: { $type: 'string' } }
+      }
+    );
+
     const hasCollectionData = await hasDocumentData();
     if (!hasCollectionData) {
       const legacyState = await mongoDb.collection(MONGODB_STATE_COLLECTION).findOne({ _id: STATE_DOCUMENT_ID });
@@ -776,17 +785,25 @@ async function sendGmailInvite(email, inviteLink) {
 }
 
 async function handleAuth(req, res, pathname) {
-  const db = await readDb();
-  const body = await parseBody(req);
-
   if (routeKey(req.method, pathname) === 'POST /api/auth/login') {
+    const { performance } = require('node:perf_hooks');
+    const body = await parseBody(req);
     const email = normalizeEmail(body.email);
     const password = body.password;
     const role = body.role === 'admin' ? 'admin' : 'faculty';
-    const collection = role === 'admin' ? db.admins : db.faculty;
-    const user = collection.find(item => normalizeEmail(item.email) === email);
+    const collection = role === 'admin' ? collections.admins : collections.faculty;
+    const queryStart = performance.now();
+    const user = await collection.findOne({ email }, { projection: { _id: 0 } });
+    console.log('MongoDB findOne', `${(performance.now() - queryStart).toFixed(2)} ms`);
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    let passwordIsValid = false;
+    if (user) {
+      const verifyStart = performance.now();
+      passwordIsValid = verifyPassword(password, user.passwordHash);
+      console.log('verifyPassword', `${(performance.now() - verifyStart).toFixed(2)} ms`);
+    }
+
+    if (!user || !passwordIsValid) {
       return send(res, 401, { error: 'Invalid email or password' });
     }
 
@@ -804,6 +821,9 @@ async function handleAuth(req, res, pathname) {
       user: role === 'admin' ? publicAdmin(user) : publicFaculty(user)
     });
   }
+
+  const db = await readDb();
+  await parseBody(req);
 
   if (routeKey(req.method, pathname) === 'GET /api/auth/me') {
     const auth = requireAuth(req);
@@ -851,16 +871,9 @@ async function handleFaculty(req, res, pathname) {
       return send(res, 409, { error: 'Email is already registered' });
     }
 
-    let invitedBy = false;
-    if (body.inviteCode) {
-      const invite = db.invites.find(item => item.inviteCode === String(body.inviteCode).trim());
-      if (!invite || invite.status !== 'pending' || normalizeEmail(invite.email) !== email) {
-        return send(res, 400, { error: 'Invalid or expired invite code' });
-      }
-      invite.status = 'accepted';
-      invite.acceptedOn = todayLabel();
-      invitedBy = true;
-    }
+    const hasInviteCode = Boolean(body.inviteCode);
+    const inviteCode = hasInviteCode ? String(body.inviteCode).trim() : '';
+    const invitedBy = hasInviteCode;
 
     const statusToken = crypto.randomBytes(32).toString('hex');
     const faculty = {
@@ -869,6 +882,7 @@ async function handleFaculty(req, res, pathname) {
       dept: String(body.dept).trim(),
       empid: String(body.empid).trim(),
       email,
+      normalizedEmail: email,
       passwordHash: hashPassword(body.password),
       statusTokenHash: crypto.createHash('sha256').update(statusToken).digest('hex'),
       status: 'pending',
@@ -877,8 +891,55 @@ async function handleFaculty(req, res, pathname) {
       createdAt: new Date().toISOString()
     };
 
-    db.faculty.push(faculty);
-    await writeDb(db);
+    if (hasInviteCode) {
+      const session = mongoClient.startSession();
+      try {
+        await session.withTransaction(async () => {
+          const invite = await collections.invites.findOne(
+            { inviteCode },
+            { session }
+          );
+          if (!invite || invite.status !== 'pending' || normalizeEmail(invite.email) !== email) {
+            const error = new Error('Invalid or expired invite code');
+            error.code = 'INVALID_INVITE_CODE';
+            throw error;
+          }
+
+          const inviteUpdate = await collections.invites.updateOne(
+            { _id: invite._id, inviteCode, status: 'pending', email: invite.email },
+            { $set: { status: 'accepted', acceptedOn: todayLabel() } },
+            { session }
+          );
+          if (inviteUpdate.matchedCount !== 1) {
+            const error = new Error('Invalid or expired invite code');
+            error.code = 'INVALID_INVITE_CODE';
+            throw error;
+          }
+
+          await collections.faculty.insertOne({ ...faculty, _id: faculty.id }, { session });
+        });
+      } catch (error) {
+        if (error?.code === 'INVALID_INVITE_CODE') {
+          return send(res, 400, { error: 'Invalid or expired invite code' });
+        }
+        if (error?.code === 11000 || error?.writeErrors?.some(writeError => writeError.code === 11000)) {
+          return send(res, 409, { error: 'Email is already registered' });
+        }
+        return send(res, 500, { error: error.message || 'Internal server error' });
+      } finally {
+        await session.endSession();
+      }
+    } else {
+      db.faculty.push(faculty);
+      try {
+        await writeDb(db);
+      } catch (error) {
+        if (error?.code === 11000 || error?.writeErrors?.some(writeError => writeError.code === 11000)) {
+          return send(res, 409, { error: 'Email is already registered' });
+        }
+        throw error;
+      }
+    }
     return send(res, 201, { faculty: publicFaculty(faculty), statusToken });
   }
 
@@ -1019,11 +1080,8 @@ async function handleTimetables(req, res, pathname) {
   if (routeKey(req.method, pathname) === 'GET /api/timetables') {
     const timetables = await collections.timetables
       .find({}, { projection: { _id: 0 } })
-      .sort({ id: 1 })
       .toArray();
-    return send(res, 200, {
-      timetables: timetables.map(stripMongoId)
-    });
+    return send(res, 200, { timetables });
   }
 
   const db = await readDb();
