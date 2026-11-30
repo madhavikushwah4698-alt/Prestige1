@@ -898,7 +898,7 @@
                                 <div class="field">
                                     <label>Course</label>
                                     <select id="subjectCourse"
-                                        onchange="renderSubjects(document.getElementById('subjectSearch')?.value || '')">
+                                        onchange="updateSubjectSemesterOptions(this.value)">
                                         <option value="B.Tech">B.Tech</option>
                                         <option value="M.Tech">M.Tech</option>
                                     </select>
@@ -1383,7 +1383,7 @@
         </main>
     </div>
 
-    <script src="modules/app.js?v=faculty-password-toggle-1"></script>
+    <script src="modules/app.js?v=course-semester-limits-1"></script>
 
     <div id="teacherTimetableModal" class="modal-backdrop teacher-timetable-modal"
         onclick="closeTeacherTimetableModal()">

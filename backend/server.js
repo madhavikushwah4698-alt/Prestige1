@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const tls = require('tls');
+const { isDeepStrictEqual } = require('node:util');
 const { MongoClient } = require('mongodb');
 
 const ENV_PATH = path.join(__dirname, '.env');
@@ -476,6 +477,173 @@ function requireAuth(req, role) {
 
 function isEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || ''));
+}
+
+function courseSemesterValidationError(course, semester) {
+  if (String(course || '').trim().toLowerCase() !== 'm.tech') return '';
+  const match = String(semester || '').trim().match(/^semester\s*(\d+)$/i);
+  const semesterNumber = match ? Number(match[1]) : 0;
+  return semesterNumber >= 1 && semesterNumber <= 4
+    ? ''
+    : 'M.Tech supports semesters 1 through 4 only';
+}
+
+function withoutServerTimestamps(record) {
+  if (!record || typeof record !== 'object') return record;
+  const { updatedAt, createdAt, ...rest } = record;
+  return rest;
+}
+
+function sameRecordExceptUpdatedAt(left, right) {
+  return isDeepStrictEqual(withoutServerTimestamps(left), withoutServerTimestamps(right));
+}
+
+function isOutOfRangeMtechSemester(course, semester) {
+  return Boolean(courseSemesterValidationError(course, semester));
+}
+
+function preserveMtechAliases(existingByCourse, incomingByCourse, isSlotData = false) {
+  const courses = new Set([
+    ...Object.keys(existingByCourse || {}),
+    ...Object.keys(incomingByCourse || {})
+  ].filter(course => String(course).trim().toLowerCase() === 'm.tech' && course !== 'M.Tech'));
+  const preserved = { ...(incomingByCourse || {}) };
+  for (const course of courses) {
+    const existing = existingByCourse?.[course] || {};
+    const incoming = incomingByCourse?.[course] || {};
+    const merged = { ...existing };
+    for (const [key, value] of Object.entries(incoming)) {
+      const semester = isSlotData ? key.split('|')[0] : key;
+      if (isOutOfRangeMtechSemester('M.Tech', semester)) {
+        if (!Object.prototype.hasOwnProperty.call(existing, key) || !isDeepStrictEqual(existing[key], value)) {
+          return { error: courseSemesterValidationError('M.Tech', semester) };
+        }
+      } else {
+        merged[key] = value;
+      }
+    }
+    preserved[course] = merged;
+  }
+  return { value: preserved };
+}
+
+function preserveLegacyDashboardSemesters(existing, incoming) {
+  const prepared = { ...incoming };
+  const existingDataByCourse = existing?.dataByCourse || {};
+  const incomingDataByCourse = incoming.dataByCourse || {};
+  const protectedDataAliases = preserveMtechAliases(existingDataByCourse, incomingDataByCourse);
+  if (protectedDataAliases.error) return { error: protectedDataAliases.error };
+  const existingMtechData = existingDataByCourse['M.Tech'] || {};
+  const incomingMtechData = incomingDataByCourse['M.Tech'];
+  const preservedMtechData = { ...existingMtechData };
+
+  for (const [semester, value] of Object.entries(incomingMtechData || {})) {
+    if (!isOutOfRangeMtechSemester('M.Tech', semester)) {
+      preservedMtechData[semester] = value;
+      continue;
+    }
+    if (!Object.prototype.hasOwnProperty.call(existingMtechData, semester)
+      || !isDeepStrictEqual(existingMtechData[semester], value)) {
+      return { error: courseSemesterValidationError('M.Tech', semester) };
+    }
+  }
+  if (incomingMtechData || existingDataByCourse['M.Tech']) {
+    prepared.dataByCourse = {
+      ...existingDataByCourse,
+      ...protectedDataAliases.value,
+      ...incomingDataByCourse,
+      'M.Tech': preservedMtechData
+    };
+  } else if (Object.keys(protectedDataAliases.value).length) {
+    prepared.dataByCourse = protectedDataAliases.value;
+  }
+
+  const existingSlotsByCourse = existing?.slotDataByCourse || {};
+  const incomingSlotsByCourse = incoming.slotDataByCourse || {};
+  const protectedSlotAliases = preserveMtechAliases(existingSlotsByCourse, incomingSlotsByCourse, true);
+  if (protectedSlotAliases.error) return { error: protectedSlotAliases.error };
+  const existingMtechSlots = existingSlotsByCourse['M.Tech'] || {};
+  const incomingMtechSlots = incomingSlotsByCourse['M.Tech'];
+  const preservedMtechSlots = { ...existingMtechSlots };
+  for (const [key, value] of Object.entries(incomingMtechSlots || {})) {
+    const semester = key.split('|')[0];
+    if (!isOutOfRangeMtechSemester('M.Tech', semester)) {
+      preservedMtechSlots[key] = value;
+      continue;
+    }
+    if (!Object.prototype.hasOwnProperty.call(existingMtechSlots, key)
+      || !isDeepStrictEqual(existingMtechSlots[key], value)) {
+      return { error: courseSemesterValidationError('M.Tech', semester) };
+    }
+  }
+  if (incomingMtechSlots || existingSlotsByCourse['M.Tech']) {
+    prepared.slotDataByCourse = {
+      ...existingSlotsByCourse,
+      ...protectedSlotAliases.value,
+      ...incomingSlotsByCourse,
+      'M.Tech': preservedMtechSlots
+    };
+  } else if (Object.keys(protectedSlotAliases.value).length) {
+    prepared.slotDataByCourse = protectedSlotAliases.value;
+  }
+  return { record: prepared };
+}
+
+function preserveLegacyLabCatalog(existingCatalog, incomingCatalog) {
+  const existingLabs = existingCatalog || [];
+  const existingById = new Map(existingLabs.map(lab => [lab.id, lab]));
+  const preservedIds = new Set();
+  const labs = [];
+
+  for (const incomingLab of incomingCatalog || []) {
+    const existingLab = existingById.get(incomingLab.id);
+    if (!existingLab) {
+      const hasInvalidSubject = (incomingLab.subjects || []).some(subject => courseSemesterValidationError(subject.course, subject.semester));
+      if (hasInvalidSubject) {
+        const invalidSubject = incomingLab.subjects.find(subject => courseSemesterValidationError(subject.course, subject.semester));
+        return { error: courseSemesterValidationError(invalidSubject.course, invalidSubject.semester) };
+      }
+      labs.push(incomingLab);
+      continue;
+    }
+
+    preservedIds.add(existingLab.id);
+    const existingSubjects = existingLab.subjects || [];
+    const savedSubjects = [];
+    const incomingSubjectKeys = new Set();
+    for (const subject of incomingLab.subjects || []) {
+      const subjectKey = subject.key || `${subject.label}|${subject.course}|${subject.semester}`;
+      incomingSubjectKeys.add(subjectKey);
+      const matchingExistingSubject = existingSubjects.find(item => (
+        (item.key || `${item.label}|${item.course}|${item.semester}`) === subjectKey
+      ));
+      const semesterError = courseSemesterValidationError(subject.course, subject.semester);
+      if (!semesterError) {
+        if (matchingExistingSubject && isOutOfRangeMtechSemester(matchingExistingSubject.course, matchingExistingSubject.semester)) {
+          return { error: courseSemesterValidationError(matchingExistingSubject.course, matchingExistingSubject.semester) };
+        }
+        savedSubjects.push(subject);
+        continue;
+      }
+      if (!matchingExistingSubject || !sameRecordExceptUpdatedAt(matchingExistingSubject, subject)) return { error: semesterError };
+      savedSubjects.push(matchingExistingSubject);
+    }
+
+    existingSubjects.forEach(subject => {
+      const key = subject.key || `${subject.label}|${subject.course}|${subject.semester}`;
+      if (isOutOfRangeMtechSemester(subject.course, subject.semester) && !incomingSubjectKeys.has(key)) {
+        savedSubjects.push(subject);
+      }
+    });
+    labs.push({ ...incomingLab, subjects: savedSubjects });
+  }
+
+  existingLabs.forEach(lab => {
+    if (!preservedIds.has(lab.id) && (lab.subjects || []).some(subject => isOutOfRangeMtechSemester(subject.course, subject.semester))) {
+      labs.push(lab);
+    }
+  });
+  return { catalog: labs };
 }
 
 function requireFields(body, fields) {
@@ -1090,10 +1258,31 @@ async function handleTimetables(req, res, pathname) {
     if (auth.role !== 'admin') return send(res, 403, { error: 'Admin login required' });
     const body = await parseBody(req);
     const now = new Date().toISOString();
-    const incoming = Array.isArray(body.timetables) ? body.timetables.map(item => ({
-      ...item,
-      updatedAt: now
-    })) : [];
+    const rawIncoming = Array.isArray(body.timetables) ? body.timetables : [];
+    const incoming = [];
+    for (const item of rawIncoming) {
+      const existing = db.timetables.find(record => record.id === item?.id);
+      if (item?.id === 'dashboard-state') {
+        const protectedRecord = preserveLegacyDashboardSemesters(existing, item);
+        if (protectedRecord.error) return send(res, 400, { error: protectedRecord.error });
+        incoming.push({ ...protectedRecord.record, updatedAt: now });
+        continue;
+      }
+      if (existing && isOutOfRangeMtechSemester(existing.course, existing.semester)) {
+        if (!sameRecordExceptUpdatedAt(existing, { ...existing, ...item })) {
+          return send(res, 400, { error: courseSemesterValidationError(existing.course, existing.semester) });
+        }
+        incoming.push(existing);
+        continue;
+      }
+      const error = courseSemesterValidationError(item?.course, item?.semester);
+      if (error) {
+        if (!existing || !sameRecordExceptUpdatedAt(existing, item)) return send(res, 400, { error });
+        incoming.push(existing);
+        continue;
+      }
+      incoming.push({ ...item, updatedAt: now });
+    }
     db.timetables = mergeRecordsById(db.timetables, incoming);
     await writeDb(db);
     return send(res, 200, { timetables: db.timetables });
@@ -1102,10 +1291,14 @@ async function handleTimetables(req, res, pathname) {
   if (routeKey(req.method, pathname) === 'POST /api/timetables') {
     if (auth.role !== 'admin') return send(res, 403, { error: 'Admin login required' });
     const body = await parseBody(req);
+    const course = String(body.course || '').trim();
+    const semester = String(body.semester || '').trim();
+    const semesterError = courseSemesterValidationError(course, semester);
+    if (semesterError) return send(res, 400, { error: semesterError });
     const timetable = {
       id: await nextDatabaseId('nextTimetableId'),
-      course: String(body.course || '').trim(),
-      semester: String(body.semester || '').trim(),
+      course,
+      semester,
       section: String(body.section || '').trim(),
       slots: Array.isArray(body.slots) ? body.slots : [],
       createdAt: new Date().toISOString(),
@@ -1122,13 +1315,23 @@ async function handleTimetables(req, res, pathname) {
     const body = await parseBody(req);
     const timetable = db.timetables.find(item => item.id === Number(updateMatch[1]));
     if (!timetable) return send(res, 404, { error: 'Timetable not found' });
-    Object.assign(timetable, {
+    const updates = {
       course: body.course ?? timetable.course,
       semester: body.semester ?? timetable.semester,
       section: body.section ?? timetable.section,
       slots: Array.isArray(body.slots) ? body.slots : timetable.slots,
       updatedAt: new Date().toISOString()
-    });
+    };
+    const existingSemesterError = courseSemesterValidationError(timetable.course, timetable.semester);
+    if (existingSemesterError) {
+      if (!sameRecordExceptUpdatedAt(timetable, { ...timetable, ...updates })) {
+        return send(res, 400, { error: existingSemesterError });
+      }
+      return send(res, 200, { timetable });
+    }
+    const semesterError = courseSemesterValidationError(updates.course, updates.semester);
+    if (semesterError) return send(res, 400, { error: semesterError });
+    Object.assign(timetable, updates);
     await writeDb(db);
     return send(res, 200, { timetable });
   }
@@ -1152,10 +1355,20 @@ async function handleTimeSettings(req, res, pathname) {
     const sanitized = incoming.map(sanitizeTimeSetting).filter(Boolean);
     if (!sanitized.length) return send(res, 400, { error: 'No valid time settings provided' });
 
+    for (const setting of sanitized) {
+      const semesterError = courseSemesterValidationError(setting.course, setting.semester);
+      if (!semesterError) continue;
+      const existing = (db.timeSettings || []).find(item => item.id === setting.id || sanitizeTimeSetting(item)?.id === setting.id);
+      if (!existing || !isDeepStrictEqual(sanitizeTimeSetting(existing), setting)) {
+        return send(res, 400, { error: semesterError });
+      }
+    }
+
     db.timeSettings = db.timeSettings || [];
     const now = new Date().toISOString();
     sanitized.forEach((setting) => {
-      const existingIndex = db.timeSettings.findIndex(item => item.id === setting.id);
+      const existingIndex = db.timeSettings.findIndex(item => item.id === setting.id || sanitizeTimeSetting(item)?.id === setting.id);
+      if (existingIndex >= 0 && isOutOfRangeMtechSemester(setting.course, setting.semester)) return;
       const savedSetting = {
         ...setting,
         updatedAt: now
@@ -1200,10 +1413,31 @@ async function handleSubjects(req, res, pathname) {
       return true;
     });
 
-    db.subjects = subjects.map(subject => ({
-      ...subject,
-      updatedAt: new Date().toISOString()
-    }));
+    const existingSubjects = db.subjects || [];
+    const subjectsToSave = [];
+    for (const subject of subjects) {
+      const semesterError = courseSemesterValidationError(subject.course, subject.semester);
+      if (!semesterError) {
+        subjectsToSave.push(subject);
+        continue;
+      }
+      const existing = existingSubjects.find(item => item.id === subject.id || sanitizeSubject(item)?.id === subject.id);
+      if (!existing || !isDeepStrictEqual(sanitizeSubject(existing), subject)) {
+        return send(res, 400, { error: semesterError });
+      }
+      subjectsToSave.push(existing);
+    }
+    const incomingIds = new Set(subjectsToSave.map(subject => sanitizeSubject(subject)?.id || subject.id));
+    existingSubjects.forEach(subject => {
+      const normalizedId = sanitizeSubject(subject)?.id || subject.id;
+      if (isOutOfRangeMtechSemester(subject.course, subject.semester) && !incomingIds.has(normalizedId)) {
+        subjectsToSave.push(subject);
+      }
+    });
+
+    db.subjects = subjectsToSave.map(subject => isOutOfRangeMtechSemester(subject.course, subject.semester)
+      ? subject
+      : { ...subject, updatedAt: new Date().toISOString() });
     await writeDb(db);
     return send(res, 200, { subjects: db.subjects });
   }
@@ -1225,19 +1459,44 @@ async function handleHistory(req, res, pathname) {
     const body = await parseBody(req);
     const incoming = Array.isArray(body.history) ? body.history : [];
     const seen = new Set();
-    const history = incoming.map(sanitizeHistoryEntry).filter((entry) => {
+    const sanitizedHistory = incoming.map(sanitizeHistoryEntry).filter((entry) => {
       if (!entry || seen.has(entry.id)) return false;
       seen.add(entry.id);
       return true;
     });
-
-    db.history = history
+    const existingHistory = db.history || [];
+    const protectedLegacy = new Map();
+    const history = [];
+    for (const entry of sanitizedHistory) {
+      const existing = existingHistory.find(item => item.id === entry.id);
+      if (existing && isOutOfRangeMtechSemester(existing.course, existing.semester)) {
+        const existingError = courseSemesterValidationError(existing.course, existing.semester);
+        if (!isDeepStrictEqual(sanitizeHistoryEntry(existing), entry)) return send(res, 400, { error: existingError });
+        protectedLegacy.set(existing.id, existing);
+        continue;
+      }
+      const semesterError = courseSemesterValidationError(entry.course, entry.semester);
+      if (!semesterError) {
+        history.push(entry);
+        continue;
+      }
+      if (!existing || !isDeepStrictEqual(sanitizeHistoryEntry(existing), entry)) {
+        return send(res, 400, { error: semesterError });
+      }
+      protectedLegacy.set(existing.id, existing);
+    }
+    existingHistory.forEach(entry => {
+      if (isOutOfRangeMtechSemester(entry.course, entry.semester) && !protectedLegacy.has(entry.id)) {
+        protectedLegacy.set(entry.id, entry);
+      }
+    });
+    const legacyEntries = [...protectedLegacy.values()];
+    const savedValidEntries = history
       .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-      .slice(0, 20)
-      .map(entry => ({
-        ...entry,
-        updatedAt: new Date().toISOString()
-      }));
+      .slice(0, Math.max(0, 20 - legacyEntries.length))
+      .map(entry => ({ ...entry, updatedAt: new Date().toISOString() }));
+    db.history = [...savedValidEntries, ...legacyEntries]
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
     await writeDb(db);
     return send(res, 200, { history: db.history });
   }
@@ -1362,11 +1621,20 @@ function publicWorkloadForm(form) {
 async function submitWorkloadForm(req, res, db, form) {
   if (!form) return send(res, 404, { error: 'Workload form not found or expired' });
   if (form.status === 'submitted') return send(res, 409, { error: 'This workload form has already been submitted' });
+  const formSemesterError = courseSemesterValidationError(form.course, form.semester);
+  if (formSemesterError) return send(res, 400, { error: formSemesterError });
   const body = await parseBody(req);
   const subjectIds = Array.isArray(body.subjectIds) ? [...new Set(body.subjectIds.map(String))] : [];
   const selectedSubjects = form.subjects.filter(subject => subjectIds.includes(subject.id));
   if (!selectedSubjects.length) return send(res, 400, { error: 'Select at least one subject before submitting' });
   if (selectedSubjects.length !== subjectIds.length) return send(res, 400, { error: 'The selection contains an invalid subject' });
+  const invalidSubject = selectedSubjects.find(subject => courseSemesterValidationError(
+    subject.course || form.course,
+    subject.semester || form.semester
+  ));
+  if (invalidSubject) {
+    return send(res, 400, { error: courseSemesterValidationError(invalidSubject.course || form.course, invalidSubject.semester || form.semester) });
+  }
 
   const submittedAt = new Date().toISOString();
   const update = await collections.workloadForms.updateOne(
@@ -1402,6 +1670,10 @@ async function createWorkloadForm(req, res, db) {
   };
   const subjects = sanitizeWorkloadSubjects(body.subjects, formDefaults);
   if (!subjects.length) return send(res, 400, { error: 'Select at least one subject to forward' });
+  const invalidSemester = [formDefaults, ...subjects].find(item => courseSemesterValidationError(item.course, item.semester));
+  if (invalidSemester) {
+    return send(res, 400, { error: courseSemesterValidationError(invalidSemester.course, invalidSemester.semester) });
+  }
   if (new Set(subjects.map(subject => subject.id)).size !== subjects.length) {
     return send(res, 400, { error: 'Subject IDs must be unique' });
   }
@@ -1502,6 +1774,11 @@ async function assignWorkloadSubjectSections(req, res, db, match) {
   const subjectId = decodeURIComponent(match[2]);
   const selectedSubject = (form.selectedSubjects || []).find(item => item.id === subjectId);
   if (!selectedSubject) return send(res, 404, { error: 'Faculty has not selected this subject' });
+  const semesterError = courseSemesterValidationError(
+    selectedSubject.course || form.course,
+    selectedSubject.semester || form.semester
+  );
+  if (semesterError) return send(res, 400, { error: semesterError });
 
   const body = await parseBody(req);
   const validSections = new Set(['sectionA', 'sectionB', 'sectionC']);
@@ -1612,6 +1889,16 @@ async function handleAppSettings(req, res, pathname) {
     const rawSettings = body.settings || body;
     const existing = await collections.appSettings.findOne({ _id: 'global' });
     const sanitizedUpdates = sanitizeAppSettings(rawSettings);
+    const safeSettingsInput = { ...rawSettings };
+    if (Object.prototype.hasOwnProperty.call(rawSettings, 'labCatalog')) {
+      const protectedCatalog = preserveLegacyLabCatalog(
+        existing?.labCatalog || [],
+        sanitizedUpdates.labCatalog
+      );
+      if (protectedCatalog.error) return send(res, 400, { error: protectedCatalog.error });
+      sanitizedUpdates.labCatalog = protectedCatalog.catalog;
+      safeSettingsInput.labCatalog = protectedCatalog.catalog;
+    }
     const settingsToUpdate = {};
     ['labCatalog', 'labTimetable', 'manageFormLectureCounts', 'manageFormSubjectSelections', 'teacherRoster']
       .forEach(key => {
@@ -1620,7 +1907,7 @@ async function handleAppSettings(req, res, pathname) {
         }
       });
     const settings = {
-      ...mergeAppSettings(existing, rawSettings),
+      ...mergeAppSettings(existing, safeSettingsInput),
       createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };

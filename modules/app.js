@@ -19,6 +19,61 @@
                 : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
         };
 
+        function courseSemesterLimit(course) {
+            return String(course || '').trim().toLowerCase() === 'm.tech' ? 4 : 8;
+        }
+
+        function semesterNumber(value) {
+            const match = String(value || '').trim().match(/^semester\s*(\d+)$/i);
+            return match ? Number(match[1]) : 0;
+        }
+
+        function semesterAllowedForCourse(course, semester) {
+            if (String(course || '').trim().toLowerCase() !== 'm.tech') return true;
+            const number = semesterNumber(semester);
+            return number >= 1 && number <= 4;
+        }
+
+        function updateSemesterSelect(select, course, display = 'roman') {
+            if (!select) return;
+            const currentNumber = semesterNumber(select.value);
+            const limit = courseSemesterLimit(course);
+            select.innerHTML = Array.from({ length: limit }, (_, index) => {
+                const number = index + 1;
+                const value = display === 'manage' ? `semester ${number}` : `semester${number}`;
+                const label = display === 'manage'
+                    ? `semester ${number}`
+                    : `Semester ${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][index]}`;
+                return `<option value="${value}">${label}</option>`;
+            }).join('');
+            select.value = currentNumber >= 1 && currentNumber <= limit
+                ? (display === 'manage' ? `semester ${currentNumber}` : `semester${currentNumber}`)
+                : (display === 'manage' ? 'semester 1' : 'semester1');
+        }
+
+        function updateTimetableSemesterButtons(course) {
+            const limit = courseSemesterLimit(course);
+            document.querySelectorAll('.semester-selector').forEach(selector => {
+                selector.querySelectorAll('.semester-btn').forEach(button => {
+                    const number = semesterNumber(button.dataset.semester);
+                    const visible = number > 0 && number <= limit;
+                    button.hidden = !visible;
+                    button.style.display = visible ? '' : 'none';
+                });
+            });
+        }
+
+        function ensureCurrentSemesterAllowed(course = dashboardCourse) {
+            if (!semesterAllowedForCourse(course, dashboardTimetableState.currentSemester)) {
+                dashboardTimetableState.currentSemester = 'semester1';
+            }
+            updateTimetableSemesterButtons(course);
+            document.querySelectorAll('.semester-selector .semester-btn').forEach(button => {
+                button.classList.toggle('active', button.dataset.semester === dashboardTimetableState.currentSemester);
+            });
+            return dashboardTimetableState.currentSemester;
+        }
+
         async function apiRequest(path, options = {}) {
             const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
             if (apiToken && options.auth !== false) headers.Authorization = `Bearer ${apiToken}`;
@@ -248,7 +303,7 @@
 
             Object.keys(dataByCourse).forEach(course => {
                 ensureDashboardCourseExists(course);
-                dashboardTimetableDataByCourse[course] = dataByCourse[course] || createEmptyDashboardCourseData();
+                dashboardTimetableDataByCourse[course] = dataByCourse[course] || createEmptyDashboardCourseData(course);
             });
 
             Object.keys(slotDataByCourse).forEach(course => {
@@ -2051,6 +2106,7 @@ let nextId = 3;
                 const slotDataStore = getDashboardTimetableSlotData(courseName);
                 Object.keys(slotDataStore).forEach((key) => {
                     const [slotSemester, section, slotDay, slotIndexText] = key.split('|');
+                    if (!semesterAllowedForCourse(courseName, slotSemester)) return;
                     if (slotDay !== day || Number(slotIndexText) !== slotIndex) return;
 
                     const slot = slotDataStore[key];
@@ -2403,10 +2459,13 @@ let nextId = 3;
             courseSelect.value = courses.includes(currentCourse) ? currentCourse : (courses[0] || '');
 
             const currentSemester = semesterSelect.value;
-            const semesters = [...new Set(manageWorkloadForms
+            const storedSemesters = [...new Set(manageWorkloadForms
                 .filter(form => form.course === courseSelect.value)
                 .map(form => form.semester)
                 .filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            const semesters = courseSelect.value === 'M.Tech'
+                ? Array.from({ length: 4 }, (_, index) => `semester${index + 1}`)
+                : storedSemesters;
             semesterSelect.innerHTML = semesters.map(semester => `<option value="${escapeHtml(semester)}">${escapeHtml(semester.replace(/semester/i, 'Semester '))}</option>`).join('');
             semesterSelect.value = semesters.includes(currentSemester) ? currentSemester : (semesters[0] || '');
 
@@ -2904,7 +2963,7 @@ let nextId = 3;
             Object.keys(dashboardTimetableDataByCourse).forEach(course => {
                 const slotStore = getDashboardTimetableSlotData(course);
                 const courseData = getDashboardTimetableData(course);
-                const semesters = Object.keys(courseData);
+                const semesters = Object.keys(courseData).filter(semester => semesterAllowedForCourse(course, semester));
                 if (!semesters.length) return;
 
                 const headerSemester = semesters[0];
@@ -3134,6 +3193,11 @@ let nextId = 3;
             if (field) {
                 field.style.display = category === 'elective' ? 'block' : 'none';
             }
+        }
+
+        function updateSubjectSemesterOptions(course) {
+            updateSemesterSelect(document.getElementById('subjectSemester'), course, 'roman');
+            renderSubjects(document.getElementById('subjectSearch')?.value || '');
         }
 
         function renderSubjects(search = '') {
@@ -3675,6 +3739,7 @@ let nextId = 3;
         }
 
         async function generateDashboardTimetable() {
+            ensureCurrentSemesterAllowed(dashboardCourse);
             const generateButton = document.getElementById('dashboardGenerateTimetableButton');
             if (generateButton) generateButton.disabled = true;
             try {
@@ -4268,6 +4333,7 @@ let nextId = 3;
             for (const course of courses) {
                 const allSemesters = getDashboardTimetableData(course);
                 for (const semester of Object.keys(allSemesters)) {
+                    if (!semesterAllowedForCourse(course, semester)) continue;
                     const semData = allSemesters[semester] || {};
                     for (const section of Object.keys(semData)) {
                         // Skip the exact same course+semester+section we're editing.
@@ -4301,6 +4367,7 @@ let nextId = 3;
                 for (const slotKey of Object.keys(slotDataStore)) {
                     if (excludedKeys.has(`${course}|${slotKey}`)) continue;
                     const [semester, section, slotDay, slotIndexText] = slotKey.split('|');
+                    if (!semesterAllowedForCourse(course, semester)) continue;
                     if (slotDay !== day || Number(slotIndexText) !== slotIndex) continue;
 
                     const slot = slotDataStore[slotKey];
@@ -4338,6 +4405,7 @@ let nextId = 3;
                 for (const slotKey of Object.keys(slotDataStore)) {
                     if (excludedKeys.has(`${course}|${slotKey}`)) continue;
                     const [semester, section, slotDay, slotIndexText] = slotKey.split('|');
+                    if (!semesterAllowedForCourse(course, semester)) continue;
                     if (slotDay !== day || Number(slotIndexText) !== slotIndex) continue;
 
                     const slot = slotDataStore[slotKey];
@@ -4431,6 +4499,7 @@ let nextId = 3;
                 const slotDataStore = getDashboardTimetableSlotData(course);
                 Object.keys(slotDataStore).forEach(key => {
                     const [slotSemester, slotSection, day, slotIndex] = key.split('|');
+                    if (!semesterAllowedForCourse(course, slotSemester)) return;
                     const slot = slotDataStore[key];
                     getDashboardSlotAssignments(slot).forEach(assignment => {
                         if (!assignment.teacher) return;
@@ -4646,6 +4715,7 @@ let nextId = 3;
         // Markup is appended near other modals; simple show/close helpers below.
 
         async function clearDashboardTimetable() {
+            ensureCurrentSemesterAllowed(dashboardCourse);
             const semester = dashboardTimetableState.currentSemester;
             const section = dashboardTimetableState.currentSection;
             const schedule = getDashboardTimetableData(dashboardCourse)[semester]?.[section];
@@ -4712,6 +4782,11 @@ let nextId = 3;
             const course = document.getElementById('time-setting-course').value;
             const semester = document.getElementById('time-setting-current-semester').value;
             const applyAll = document.getElementById('time-setting-apply-all').checked;
+            if (!semesterAllowedForCourse(course, semester)) {
+                updateSemesterSelect(document.getElementById('time-setting-current-semester'), course);
+                alert('M.Tech supports semesters 1 through 4 only.');
+                return;
+            }
 
             function parseTime(t) {
                 const parts = String(t || '').split(':').map(Number);
@@ -4775,7 +4850,11 @@ let nextId = 3;
             const finalDays = selectedDays.length ? selectedDays : ['Monday','Tuesday','Wednesday','Thursday','Friday'];
 
             // Apply settings to the selected course and semester
-            const applySemesters = applyAll ? Object.keys(getDashboardTimetableData(course)) : [semester];
+            const applySemesters = applyAll
+                ? (course === 'M.Tech'
+                    ? Array.from({ length: 4 }, (_, index) => `semester${index + 1}`)
+                    : Object.keys(getDashboardTimetableData(course)))
+                : [semester];
             applySemesters.forEach((sem) => {
                 const courseSettings = getDashboardCourseSettings(course, sem);
                 courseSettings.start = start;
@@ -4805,7 +4884,11 @@ let nextId = 3;
             ].join(' | ');
             // Update dashboardTimetableData structures: set each selected day array to the new period layout
             const targetData = getDashboardTimetableData(course);
-            const semesterKeys = applyAll ? Object.keys(targetData) : [semester];
+            const semesterKeys = applyAll
+                ? (course === 'M.Tech'
+                    ? Array.from({ length: 4 }, (_, index) => `semester${index + 1}`)
+                    : Object.keys(targetData))
+                : [semester];
             semesterKeys.forEach((sem) => {
                 const semObj = targetData[sem];
                 if (!semObj) return;
@@ -4859,12 +4942,21 @@ let nextId = 3;
         async function resetTimeSettingPanel() {
             const course = document.getElementById('time-setting-course')?.value || 'B.Tech';
             const semester = document.getElementById('time-setting-current-semester')?.value || 'semester1';
+            if (!semesterAllowedForCourse(course, semester)) {
+                updateSemesterSelect(document.getElementById('time-setting-current-semester'), course);
+                alert('M.Tech supports semesters 1 through 4 only.');
+                return;
+            }
             const applyAll = document.getElementById('time-setting-apply-all')?.checked;
             const defaultSettings = JSON.parse(JSON.stringify(defaultDashboardSemesterSettings));
 
             ensureDashboardCourseExists(course);
 
-            const targetSemesters = applyAll ? Object.keys(dashboardCourseSettings[course].semesters) : [semester];
+            const targetSemesters = applyAll
+                ? (course === 'M.Tech'
+                    ? Array.from({ length: 4 }, (_, index) => `semester${index + 1}`)
+                    : Object.keys(dashboardCourseSettings[course].semesters))
+                : [semester];
             targetSemesters.forEach((sem) => {
                 dashboardCourseSettings[course].semesters[sem] = JSON.parse(JSON.stringify(defaultSettings));
             });
@@ -4928,35 +5020,25 @@ let nextId = 3;
             periodCount: 7
         };
 
-        const defaultDashboardCourseSettings = {
-            semesters: {
-                semester1: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings)),
-                semester2: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings)),
-                semester3: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings)),
-                semester4: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings)),
-                semester5: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings)),
-                semester6: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings)),
-                semester7: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings)),
-                semester8: JSON.parse(JSON.stringify(defaultDashboardSemesterSettings))
+        function createDefaultDashboardCourseSettings(course) {
+            const semesters = {};
+            for (let number = 1; number <= courseSemesterLimit(course); number += 1) {
+                semesters[`semester${number}`] = JSON.parse(JSON.stringify(defaultDashboardSemesterSettings));
             }
-        };
+            return { semesters };
+        }
 
-        function createEmptyDashboardCourseData() {
-            return {
-                semester1: { sectionA: {}, sectionB: {}, sectionC: {} },
-                semester2: { sectionA: {}, sectionB: {}, sectionC: {} },
-                semester3: { sectionA: {}, sectionB: {}, sectionC: {} },
-                semester4: { sectionA: {}, sectionB: {}, sectionC: {} },
-                semester5: { sectionA: {}, sectionB: {}, sectionC: {} },
-                semester6: { sectionA: {}, sectionB: {}, sectionC: {} },
-                semester7: { sectionA: {}, sectionB: {}, sectionC: {} },
-                semester8: { sectionA: {}, sectionB: {}, sectionC: {} }
-            };
+        function createEmptyDashboardCourseData(course) {
+            const data = {};
+            for (let number = 1; number <= courseSemesterLimit(course); number += 1) {
+                data[`semester${number}`] = { sectionA: {}, sectionB: {}, sectionC: {} };
+            }
+            return data;
         }
 
         const dashboardCourseSettings = {
-            'B.Tech': JSON.parse(JSON.stringify(defaultDashboardCourseSettings)),
-            'M.Tech': JSON.parse(JSON.stringify(defaultDashboardCourseSettings))
+            'B.Tech': createDefaultDashboardCourseSettings('B.Tech'),
+            'M.Tech': createDefaultDashboardCourseSettings('M.Tech')
         };
 
         function getDashboardCourseSettings(course = dashboardCourse, semester = dashboardTimetableState.currentSemester) {
@@ -4993,17 +5075,22 @@ let nextId = 3;
         function setDashboardCourse(course) {
             if (!course) return;
             dashboardCourse = course;
+            ensureCurrentSemesterAllowed(course);
             const select = document.getElementById('dashboardCourse');
             if (select) select.value = course;
             const settingSelect = document.getElementById('time-setting-course');
             if (settingSelect) settingSelect.value = course;
+            const facultyCourseSelect = document.getElementById('facultyCourseSelect');
+            if (facultyCourseSelect) facultyCourseSelect.value = course;
             loadTimeSettingCourseSettings(course);
             renderDashboardTimetable();
         }
 
         function loadTimeSettingCourseSettings(course = dashboardCourse, semester = null) {
             const semesterSelect = document.getElementById('time-setting-current-semester');
-            const selectedSemester = semester || (semesterSelect ? semesterSelect.value : dashboardTimetableState.currentSemester);
+            const requestedSemester = semester || (semesterSelect ? semesterSelect.value : dashboardTimetableState.currentSemester);
+            updateSemesterSelect(semesterSelect, course, 'roman');
+            const selectedSemester = semesterAllowedForCourse(course, requestedSemester) ? requestedSemester : 'semester1';
             const settings = getDashboardCourseSettings(course, selectedSemester);
             const startInput = document.getElementById('time-setting-start');
             const endInput = document.getElementById('time-setting-end');
@@ -5043,6 +5130,7 @@ let nextId = 3;
         }
 
         function archiveDashboardTimetable() {
+            ensureCurrentSemesterAllowed(dashboardCourse);
             const semester = dashboardTimetableState.currentSemester;
             const section = dashboardTimetableState.currentSection;
             const course = dashboardCourse;
@@ -5088,7 +5176,8 @@ let nextId = 3;
             const restoreButton = document.getElementById('restoreHistoryButton');
             if (!panel || !countText || !previewContainer || !previewContent || !restoreButton) return;
 
-            if (!dashboardTimetableHistory.length) {
+            const visibleHistory = dashboardTimetableHistory.filter(entry => semesterAllowedForCourse(entry.course, entry.semester));
+            if (!visibleHistory.length) {
                 countText.textContent = 'No cleared timetables have been archived yet.';
                 panel.innerHTML = '<p style="margin:0; color:#555;">No cleared timetables have been archived yet.</p>';
                 previewContainer.style.display = 'none';
@@ -5096,8 +5185,8 @@ let nextId = 3;
                 return;
             }
 
-            countText.textContent = `Showing ${dashboardTimetableHistory.length} cleared timetable${dashboardTimetableHistory.length !== 1 ? 's' : ''}. Click one to preview it.`;
-            panel.innerHTML = dashboardTimetableHistory.map((entry) => {
+            countText.textContent = `Showing ${visibleHistory.length} cleared timetable${visibleHistory.length !== 1 ? 's' : ''}. Click one to preview it.`;
+            panel.innerHTML = visibleHistory.map((entry) => {
                 const selected = entry.id === selectedDashboardHistoryEntryId;
                 const date = new Date(entry.timestamp).toLocaleString();
                 const semesterLabel = semesterToRomanLabel(entry.semester);
@@ -5113,7 +5202,7 @@ let nextId = 3;
                     </button>`;
             }).join('');
 
-            if (selectedDashboardHistoryEntryId && dashboardTimetableHistory.some(entry => entry.id === selectedDashboardHistoryEntryId)) {
+            if (selectedDashboardHistoryEntryId && visibleHistory.some(entry => entry.id === selectedDashboardHistoryEntryId)) {
                 renderDashboardHistoryPreview();
             } else {
                 selectedDashboardHistoryEntryId = null;
@@ -5124,6 +5213,8 @@ let nextId = 3;
         }
 
         function selectDashboardHistoryEntry(entryId) {
+            const entry = dashboardTimetableHistory.find(item => item.id === entryId);
+            if (!entry || !semesterAllowedForCourse(entry.course, entry.semester)) return;
             selectedDashboardHistoryEntryId = entryId;
             renderDashboardHistoryPanel();
         }
@@ -5135,7 +5226,7 @@ let nextId = 3;
             if (!previewContainer || !previewContent || !restoreButton) return;
 
             const entry = dashboardTimetableHistory.find(item => item.id === selectedDashboardHistoryEntryId);
-            if (!entry) {
+            if (!entry || !semesterAllowedForCourse(entry.course, entry.semester)) {
                 previewContainer.style.display = 'none';
                 restoreButton.disabled = true;
                 return;
@@ -5183,6 +5274,10 @@ let nextId = 3;
                 alert('Could not find the selected history entry.');
                 return;
             }
+            if (!semesterAllowedForCourse(entry.course, entry.semester)) {
+                alert('M.Tech timetables are available only for semesters 1 through 4.');
+                return;
+            }
 
             const { course, semester, section } = entry;
             const targetData = getDashboardTimetableData(course);
@@ -5200,6 +5295,7 @@ let nextId = 3;
             });
 
             dashboardCourse = course;
+            ensureCurrentSemesterAllowed(course);
             const courseSelect = document.getElementById('dashboardCourse');
             if (courseSelect) courseSelect.value = course;
             const settingSelect = document.getElementById('time-setting-course');
@@ -5223,8 +5319,8 @@ let nextId = 3;
         }
 
         const dashboardTimetableDataByCourse = {
-            'B.Tech': createEmptyDashboardCourseData(),
-            'M.Tech': createEmptyDashboardCourseData()
+            'B.Tech': createEmptyDashboardCourseData('B.Tech'),
+            'M.Tech': createEmptyDashboardCourseData('M.Tech')
         };
 
         const dashboardTimetableSlotDataByCourse = {
@@ -5234,10 +5330,10 @@ let nextId = 3;
 
         function ensureDashboardCourseExists(course) {
             if (!dashboardCourseSettings[course]) {
-                dashboardCourseSettings[course] = JSON.parse(JSON.stringify(defaultDashboardCourseSettings));
+                dashboardCourseSettings[course] = createDefaultDashboardCourseSettings(course);
             }
             if (!dashboardTimetableDataByCourse[course]) {
-                dashboardTimetableDataByCourse[course] = createEmptyDashboardCourseData();
+                dashboardTimetableDataByCourse[course] = createEmptyDashboardCourseData(course);
             }
             if (!dashboardTimetableSlotDataByCourse[course]) {
                 dashboardTimetableSlotDataByCourse[course] = {};
@@ -5280,7 +5376,9 @@ let nextId = 3;
         }
 
         function changeDashboardSemester(semester) {
+            if (!semesterAllowedForCourse(dashboardCourse, semester)) return;
             dashboardTimetableState.currentSemester = semester;
+            updateTimetableSemesterButtons(dashboardCourse);
             document.querySelectorAll('.semester-selector .semester-btn').forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.semester === semester);
             });
@@ -5298,6 +5396,7 @@ let nextId = 3;
         }
 
         function renderDashboardTimetable() {
+            ensureCurrentSemesterAllowed(dashboardCourse);
             const body = document.getElementById('dashboardTimetableBody');
             const title = document.getElementById('dashboardTimetableTitle');
             const head = document.getElementById('dashboardTimetableHead');
@@ -5400,8 +5499,11 @@ let nextId = 3;
 
         function setFacultyCourse(course) {
             dashboardCourse = course;
+            ensureCurrentSemesterAllowed(course);
             const select = document.getElementById('facultyCourseSelect');
             if (select) select.value = course;
+            const dashboardCourseSelect = document.getElementById('dashboardCourse');
+            if (dashboardCourseSelect) dashboardCourseSelect.value = course;
             renderFacultyTimetablePanel();
         }
 
@@ -5434,7 +5536,7 @@ let nextId = 3;
             Object.keys(dashboardTimetableDataByCourse).forEach(course => {
                 const slotStore = getDashboardTimetableSlotData(course);
                 const courseData = getDashboardTimetableData(course);
-                const semesters = Object.keys(courseData);
+                const semesters = Object.keys(courseData).filter(semester => semesterAllowedForCourse(course, semester));
                 if (!semesters.length) return;
 
                 const headerSemester = semesters[0];
@@ -5557,6 +5659,7 @@ let nextId = 3;
         }
 
         function renderFacultyTimetablePanel() {
+            ensureCurrentSemesterAllowed(dashboardCourse);
             const panel = document.getElementById('facultyTimetablePanel');
             const title = document.getElementById('facultyTimetableTitle');
             const roomEl = document.getElementById('facultyRoomValue');
@@ -5787,6 +5890,7 @@ let nextId = 3;
         }
 
         function openDashboardEditModal(day, slotIndex, semester = dashboardTimetableState.currentSemester, section = dashboardTimetableState.currentSection) {
+            if (!semesterAllowedForCourse(dashboardCourse, semester)) return;
             const key = `${semester}|${section}|${day}|${slotIndex}`;
             const slotDataStore = getDashboardTimetableSlotData(dashboardCourse);
             const slotData = slotDataStore[key] || {};
@@ -5831,6 +5935,11 @@ let nextId = 3;
 
         function saveDashboardSlot() {
             if (!dashboardTimetableEditing) return;
+            if (!semesterAllowedForCourse(dashboardCourse, dashboardTimetableEditing.semester)) {
+                dashboardTimetableEditing = null;
+                document.getElementById('dashboardEditModalBackdrop')?.classList.remove('active');
+                return;
+            }
             const key = dashboardTimetableEditing.key;
             const rawSubject = document.getElementById('editSlotSubject').value.trim();
             const subjParts = extractSubjectNameAndCodeGlobal(rawSubject);
@@ -6823,9 +6932,14 @@ let nextId = 3;
         }
 
         function initializeManageFormFilters() {
-            document.querySelectorAll('.manage-form-controls select').forEach(select => {
+            const controls = Array.from(document.querySelectorAll('.manage-form-controls select'));
+            if (controls[0] && controls[1]) updateSemesterSelect(controls[1], controls[0].value, 'manage');
+            controls.forEach((select, index) => {
                 if (select.dataset.manageFormBound) return;
-                select.addEventListener('change', renderManageFormSubjects);
+                select.addEventListener('change', () => {
+                    if (index === 0 && controls[1]) updateSemesterSelect(controls[1], select.value, 'manage');
+                    renderManageFormSubjects();
+                });
                 select.dataset.manageFormBound = 'true';
             });
 
@@ -7001,3 +7115,12 @@ let nextId = 3;
         renderPendingInvites();
         initializeManageFormFilters();
         initializeManageFormControls();
+        updateSemesterSelect(
+            document.getElementById('time-setting-current-semester'),
+            document.getElementById('time-setting-course')?.value || 'B.Tech'
+        );
+        updateSemesterSelect(
+            document.getElementById('subjectSemester'),
+            document.getElementById('subjectCourse')?.value || 'B.Tech'
+        );
+        updateTimetableSemesterButtons(dashboardCourse);
