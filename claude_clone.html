@@ -308,11 +308,19 @@
     <!-- =================== ADMIN DASHBOARD =================== -->
     <div class="screen" id="screen-admin">
         <div class="dash">
-            <div class="sidebar">
+            <header class="mobile-admin-header" aria-label="Admin navigation header">
+                <div class="mobile-admin-identity">
+                    <span class="avatar mobile-admin-avatar" id="admin-mobile-avatar" aria-hidden="true"></span>
+                    <span class="mobile-admin-name" id="admin-mobile-name"></span>
+                </div>
+                <button class="mobile-drawer-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-mobile-drawer" onclick="toggleAdminDrawer(true)">☰</button>
+            </header>
+            <div class="sidebar" id="admin-mobile-drawer">
                 <div class="brand-mark">
                     <div class="brand-crest">P</div>
                     <div class="brand-name">Prestige Institute<span>Admin Console</span></div>
                 </div>
+                <button class="mobile-drawer-close" type="button" aria-label="Close navigation" onclick="toggleAdminDrawer(false)">×</button>
 
                 <div class="side-label">Tools</div>
 
@@ -1172,11 +1180,19 @@
     <!-- =================== FACULTY DASHBOARD =================== -->
     <div class="screen" id="screen-faculty">
         <div class="dash">
-            <div class="sidebar">
+            <header class="mobile-faculty-header" aria-label="Faculty navigation header">
+                <div class="mobile-faculty-identity">
+                    <span class="avatar mobile-faculty-avatar" id="faculty-mobile-avatar" aria-hidden="true"></span>
+                    <span class="mobile-faculty-name" id="faculty-mobile-name"></span>
+                </div>
+                <button class="mobile-drawer-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="faculty-mobile-drawer" onclick="toggleFacultyDrawer(true)">☰</button>
+            </header>
+            <div class="sidebar" id="faculty-mobile-drawer">
                 <div class="brand-mark">
                     <div class="brand-crest">M</div>
                     <div class="brand-name">Prestige Institute<span>Faculty Portal</span></div>
                 </div>
+                <button class="mobile-drawer-close" type="button" aria-label="Close navigation" onclick="toggleFacultyDrawer(false)">×</button>
                 <div class="side-label">Menu</div>
                 <div class="side-item active" id="faculty-nav-profile" onclick="setFacultySection('profile')">
                     <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -1365,6 +1381,10 @@
                                         id="facultyPersonalAcademicSessionValue">2025-2026</strong></span>
                             </div>
                         </div>
+                        <div class="timetable-actions">
+                            <button type="button" class="btn btn-secondary btn-small" id="faculty-personal-print-button"
+                                onclick="printFacultyPersonalSchedule()">Print Timetable</button>
+                        </div>
                     </div>
                     <div id="facultyPersonalSchedulePanel" style="margin-top:16px;"></div>
                 </div>
@@ -1383,7 +1403,7 @@
         </main>
     </div>
 
-    <script src="modules/app.js?v=course-semester-limits-1"></script>
+    <script src="modules/app.js?v=faculty-schedule-print-1"></script>
 
     <div id="teacherTimetableModal" class="modal-backdrop teacher-timetable-modal"
         onclick="closeTeacherTimetableModal()">

@@ -4,6 +4,7 @@
         let apiToken = '';
         let apiRole = '';
         let apiOnline = false;
+        let currentAdmin = null;
 
         window.toggleSignupPassword = function () {
             const input = document.getElementById('su-password');
@@ -822,6 +823,7 @@ let nextId = 3;
                 });
                 setApiSession(result.token, result.role);
                 if (result.role === 'admin') {
+                    currentAdmin = result.user || null;
                     await loadFacultyFromApi();
                     await loadAdminsFromApi();
                     await loadInvitesFromApi();
@@ -833,7 +835,7 @@ let nextId = 3;
                         setApiSession('', '');
                         throw new Error('Application settings could not be loaded from the database. Please try again.');
                     }
-                    openAdmin();
+                    openAdmin(currentAdmin);
                 } else {
                     await loadTimeSettingsFromApi();
                     await loadSubjectsFromApi();
@@ -1023,7 +1025,13 @@ let nextId = 3;
         }
 
         /* ============ ADMIN DASHBOARD ============ */
-        async function openAdmin() {
+        async function openAdmin(admin = currentAdmin) {
+            currentAdmin = admin || currentAdmin;
+            const adminName = currentAdmin?.name?.trim() || currentAdmin?.email || '';
+            const mobileName = document.getElementById('admin-mobile-name');
+            const mobileAvatar = document.getElementById('admin-mobile-avatar');
+            if (mobileName) mobileName.textContent = adminName;
+            if (mobileAvatar) mobileAvatar.textContent = adminName ? initials(adminName) : '';
             showScreen("admin");
             setAdminPanel("convertor");
             await loadFacultyFromApi();
@@ -1090,6 +1098,7 @@ let nextId = 3;
         }
 
         function setAdminPanel(which) {
+            toggleAdminDrawer(false);
             document.querySelectorAll('.sidebar .side-item').forEach(item => item.classList.remove('active'));
             document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
             const navItem = document.getElementById(`nav-${which}`);
@@ -5596,7 +5605,7 @@ let nextId = 3;
             }
 
             panel.innerHTML = courseTables.map(table => `
-                <div style="margin-bottom:24px;">
+                <div class="faculty-personal-course-table" style="margin-bottom:24px;">
                     <div class="section-label">${escapeHtml(table.course)}</div>
                     <div style="overflow-x:auto; background:#fff; border-radius:18px; padding:14px; box-shadow:inset 0 0 0 1px rgba(15, 23, 42, 0.05);">
                         <table class="teacher-timetable-table" style="min-width:760px; margin-bottom:0;">
@@ -5656,6 +5665,24 @@ let nextId = 3;
                     </div>
                 </div>
             `).join('');
+        }
+
+        function printFacultyPersonalSchedule() {
+            const faculty = currentFaculty || facultyDB.find(item => item.id === currentFacultyId);
+            const facultyScreen = document.getElementById('screen-faculty');
+            if (!faculty || currentFacultyId === null || Number(faculty.id) !== Number(currentFacultyId)
+                || !normalizeTeacherName(faculty.name) || !facultyScreen?.classList.contains('active')) return;
+
+            const cleanup = () => document.body.classList.remove('print-faculty-schedule');
+            document.body.classList.add('print-faculty-schedule');
+            window.addEventListener('afterprint', cleanup, { once: true });
+            try {
+                window.print();
+            } catch (error) {
+                window.removeEventListener('afterprint', cleanup);
+                cleanup();
+                throw error;
+            }
         }
 
         function renderFacultyTimetablePanel() {
@@ -6533,12 +6560,20 @@ let nextId = 3;
         th, td { min-width: 0; border: 0.5px solid #999; padding: 7px 5px; }
         th { background: #f0f0f0; text-align: left; }
         td { text-align: left; vertical-align: middle; overflow-wrap: anywhere; word-break: normal; white-space: normal; }
+        .dashboard-timetable-table th, .dashboard-timetable-table td { text-align: center; vertical-align: middle; }
         td.numeric, .summary-table th.numeric, .summary-table td.numeric { text-align: center; }
         .summary-table th, .summary-table td { padding: 6px 5px; border: 1px solid #e5e7eb; }
         .summary-table th:not(.numeric), .summary-table td:not(.numeric) { text-align: left; }
         .dashboard-timetable-table, .summary-table-container, .summary-table { width: 100%; max-width: 100%; min-width: 0; }
         .dashboard-timetable-table table { table-layout: fixed; }
         .dashboard-timetable-table th:first-child, .dashboard-timetable-table td:first-child { width: 11%; }
+        .dashboard-timetable-table td.filled { background: linear-gradient(135deg, rgba(37, 99, 235, 0.1), rgba(124, 58, 237, 0.1)); }
+        .dashboard-timetable-table td.lunch { background: linear-gradient(135deg, rgba(234, 88, 12, 0.1), rgba(234, 88, 12, 0.2)); }
+        .dashboard-timetable-table td.lab-session { background: linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(124, 58, 237, 0.3)); }
+        .dashboard-timetable-table th, .dashboard-timetable-table td { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        .paper.no-backgrounds .dashboard-timetable-table th, .paper.no-backgrounds .dashboard-timetable-table td { background: transparent !important; }
+        .paper.grayscale .dashboard-timetable-table th, .paper.grayscale .dashboard-timetable-table td, .paper.grayscale .dashboard-timetable-table [style*="background"] { background: #fff !important; }
+        .paper.grayscale .dashboard-timetable-table th, .paper.grayscale .dashboard-timetable-table td, .paper.grayscale .dashboard-timetable-table th *, .paper.grayscale .dashboard-timetable-table td * { color: #000 !important; }
         .summary-table { margin-top: 10px; }
         .no-break, .summary-table, .dashboard-timetable-table { page-break-inside: avoid; }
         @media print {
@@ -6822,6 +6857,7 @@ let nextId = 3;
         }
 
         function setFacultySection(section) {
+            toggleFacultyDrawer(false);
             const profileSection = document.getElementById('faculty-profile-section');
             const dashboardSection = document.getElementById('faculty-dashboard-section');
             const workloadSection = document.getElementById('faculty-workload-section');
@@ -6852,9 +6888,44 @@ let nextId = 3;
             }
         }
 
+        function toggleFacultyDrawer(open) {
+            const screen = document.getElementById('screen-faculty');
+            const trigger = document.querySelector('#screen-faculty .mobile-faculty-header .mobile-drawer-toggle');
+            if (!screen) return;
+            screen.classList.toggle('drawer-open', Boolean(open));
+            document.body.classList.toggle('faculty-drawer-open', Boolean(open));
+            if (trigger) trigger.setAttribute('aria-expanded', String(Boolean(open)));
+        }
+        window.toggleFacultyDrawer = toggleFacultyDrawer;
+
+        function toggleAdminDrawer(open) {
+            const screen = document.getElementById('screen-admin');
+            const trigger = document.querySelector('#screen-admin .mobile-drawer-toggle');
+            if (!screen) return;
+            screen.classList.toggle('drawer-open', Boolean(open));
+            document.body.classList.toggle('admin-drawer-open', Boolean(open));
+            if (trigger) trigger.setAttribute('aria-expanded', String(Boolean(open)));
+        }
+        window.toggleAdminDrawer = toggleAdminDrawer;
+
+        document.addEventListener('click', event => {
+            const adminScreen = document.getElementById('screen-admin');
+            const facultyScreen = document.getElementById('screen-faculty');
+            if (adminScreen && event.target === adminScreen) toggleAdminDrawer(false);
+            if (facultyScreen && event.target === facultyScreen) toggleFacultyDrawer(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                toggleAdminDrawer(false);
+                toggleFacultyDrawer(false);
+            }
+        });
+
         function openFaculty(f) {
             currentFacultyId = f.id;
             currentFaculty = f;
+            document.getElementById('faculty-mobile-name').textContent = f.name;
+            document.getElementById('faculty-mobile-avatar').textContent = initials(f.name);
             showScreen("faculty");
             document.getElementById("fac-side-name").textContent = f.name;
             document.getElementById("fac-side-email").textContent = f.email;
@@ -6871,6 +6942,9 @@ let nextId = 3;
         function logout() {
             currentFacultyId = null;
             currentFaculty = null;
+            currentAdmin = null;
+            document.body.classList.remove('admin-drawer-open');
+            document.body.classList.remove('faculty-drawer-open');
             setApiSession('', '');
             document.getElementById("login-email").value = "";
             document.getElementById("login-password").value = "";

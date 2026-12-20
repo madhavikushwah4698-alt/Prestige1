@@ -39,6 +39,9 @@
             overflow-x: hidden;
         }
 
+        body.admin-drawer-open,
+        body.faculty-drawer-open { overflow: hidden; }
+
         .mono {
             font-family: 'IBM Plex Mono', monospace;
         }
@@ -2225,6 +2228,23 @@
         }
 
         @media (max-width: 860px) {
+            #screen-admin .mobile-header-tools {
+                display: flex;
+                align-items: center;
+                min-height: 40px;
+                margin: 0 0 18px;
+            }
+
+            #screen-admin .main-head {
+                align-items: flex-start;
+                gap: 12px;
+                flex-wrap: wrap;
+                margin-bottom: 24px;
+            }
+
+            #screen-admin .main-head > div:first-child { min-width: 0; flex: 1 1 180px; }
+            #screen-admin .main-head .date-chip { flex: 0 1 auto; max-width: 42%; white-space: normal; }
+
             .split {
                 flex-direction: column;
             }
@@ -3404,5 +3424,551 @@
 
             .faculty-workload-card-head {
                 flex-direction: column;
+            }
+        }
+
+        @page facultySchedulePrint {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+
+        .mobile-drawer-toggle,
+        .mobile-drawer-close {
+            display: none;
+        }
+        .mobile-admin-header { display: none; }
+        .mobile-faculty-header { display: none; }
+        .mobile-header-tools { display: none; }
+
+        @media (max-width: 860px) {
+            #screen-faculty .mobile-faculty-header {
+                display: flex;
+                position: sticky;
+                top: 0;
+                z-index: 999;
+                align-items: center;
+                justify-content: space-between;
+                flex: 0 0 auto;
+                width: 100%;
+                min-height: 62px;
+                padding: 8px 16px;
+                background: var(--bg-white);
+                border-bottom: 1px solid var(--line);
+            }
+
+            #screen-faculty .mobile-faculty-identity {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                min-width: 0;
+            }
+
+            #screen-faculty .mobile-faculty-avatar {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex: 0 0 28px;
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                font-family: 'Inter', sans-serif;
+                font-size: 11px;
+            }
+
+            #screen-faculty .mobile-faculty-name {
+                overflow: hidden;
+                color: var(--ink);
+                font-size: 14px;
+                font-weight: 600;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            #screen-faculty .mobile-faculty-header .mobile-drawer-toggle {
+                flex: 0 0 44px;
+                width: 44px;
+                height: 44px;
+                margin-left: 12px;
+                padding: 0;
+                border: 0;
+                border-radius: 6px;
+                background: transparent;
+                color: var(--ink);
+                font-size: 20px;
+            }
+
+            #screen-faculty .mobile-header-tools { display: none; }
+
+            #screen-admin .mobile-admin-header {
+                display: flex;
+                position: sticky;
+                top: 0;
+                z-index: 999;
+                align-items: center;
+                justify-content: space-between;
+                flex: 0 0 auto;
+                width: 100%;
+                min-height: 62px;
+                padding: 8px 16px;
+                background: var(--bg-white);
+                border-bottom: 1px solid var(--line);
+            }
+
+            #screen-admin .mobile-admin-identity {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                min-width: 0;
+            }
+
+            #screen-admin .mobile-admin-avatar {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex: 0 0 28px;
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                font-family: 'Inter', sans-serif;
+                font-size: 11px;
+            }
+
+            #screen-admin .mobile-admin-name {
+                overflow: hidden;
+                color: var(--ink);
+                font-size: 14px;
+                font-weight: 600;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            #screen-admin .mobile-admin-header .mobile-drawer-toggle {
+                flex: 0 0 44px;
+                width: 44px;
+                height: 44px;
+                margin-left: 12px;
+                padding: 0;
+                border: 0;
+                border-radius: 6px;
+                background: transparent;
+                color: var(--ink);
+                font-size: 20px;
+            }
+
+            #screen-admin .mobile-header-tools { display: none; }
+
+            #screen-faculty .mobile-header-tools {
+                display: flex;
+                align-items: center;
+                min-height: 40px;
+                margin: 0 0 18px;
+            }
+
+            #screen-faculty .main-head {
+                align-items: flex-start;
+                gap: 12px;
+                margin-bottom: 26px;
+            }
+
+            #screen-faculty .main-head > div:first-of-type {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            #screen-faculty .main-head h1 { line-height: 1.15; }
+            #screen-faculty .main-head .date-chip {
+                flex: 0 0 auto;
+                max-width: 42%;
+                white-space: normal;
+                text-align: right;
+            }
+
+            #screen-admin .sidebar,
+            #screen-faculty .sidebar {
+                position: fixed;
+                z-index: 1001;
+                inset: 0 auto 0 0;
+                width: 82vw;
+                max-width: 360px;
+                min-height: 100vh;
+                flex: none;
+                flex-direction: column;
+                align-items: stretch;
+                padding: 24px 18px;
+                overflow-y: auto;
+                background: var(--ink-deep);
+                transform: translateX(-105%);
+                transition: transform .28s ease;
+                box-shadow: 12px 0 32px var(--line);
+            }
+
+            #screen-admin.drawer-open .sidebar,
+            #screen-faculty.drawer-open .sidebar { transform: translateX(0); }
+            #screen-admin .sidebar .brand-mark,
+            #screen-faculty .sidebar .brand-mark { margin: 0 42px 24px 0; }
+            #screen-admin .side-label,
+            #screen-admin .sidebar-foot,
+            #screen-faculty .side-label,
+            #screen-faculty .sidebar-foot { display: block; }
+            #screen-admin .side-item,
+            #screen-faculty .side-item { margin-bottom: 8px; padding: 14px 12px; }
+            #screen-admin .side-group + .side-group,
+            #screen-faculty .side-group + .side-group { padding-top: 14px; border-top: 1px solid rgba(246, 241, 231, .14); }
+
+            #screen-admin.drawer-open::before,
+            #screen-faculty.drawer-open::before {
+                content: "";
+                position: fixed;
+                z-index: 1000;
+                inset: 0;
+                background: rgba(27, 42, 74, .34);
+            }
+
+            .mobile-drawer-toggle {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 40px;
+                height: 40px;
+                flex: 0 0 40px;
+                border: 1px solid var(--brass);
+                border-radius: 8px;
+                background: var(--ink-deep);
+                color: var(--parchment);
+                font-size: 20px;
+                cursor: pointer;
+            }
+
+            .mobile-drawer-close {
+                display: block;
+                position: absolute;
+                top: 18px;
+                right: 18px;
+                border: 0;
+                background: transparent;
+                color: var(--parchment);
+                font-size: 30px;
+                line-height: 1;
+                cursor: pointer;
+            }
+
+            #screen-admin .main,
+            #screen-faculty .main {
+                width: 100%;
+                min-width: 0;
+                max-height: none;
+                overflow-x: hidden;
+            }
+
+            #screen-admin .card,
+            #screen-faculty .card { min-width: 0; }
+
+            #screen-admin table,
+            #screen-faculty table {
+                max-width: 100%;
+            }
+
+            #screen-admin .card:has(table),
+            #screen-faculty .card:has(table),
+            #screen-admin .modal-content-scroll,
+            #screen-faculty .modal-content-scroll {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            #screen-admin input,
+            #screen-admin select,
+            #screen-admin textarea,
+            #screen-faculty input,
+            #screen-faculty select,
+            #screen-faculty textarea { max-width: 100%; }
+
+            #screen-admin .modal-backdrop,
+            #screen-faculty .modal-backdrop {
+                padding: 12px;
+                align-items: flex-start;
+            }
+
+            #screen-admin .edit-modal,
+            #screen-faculty .edit-modal {
+                width: 100%;
+                max-width: 100%;
+                max-height: calc(100vh - 24px);
+                max-height: calc(100dvh - 24px);
+                margin: auto 0;
+                overflow-y: auto;
+            }
+        }
+
+        @media (max-width: 560px) {
+            #screen-admin .main,
+            #screen-faculty .main { padding: 18px 14px; }
+            #screen-admin .main-head h1,
+            #screen-faculty .main-head h1 { font-size: clamp(22px, 6vw, 28px); }
+            #screen-admin .main-head p,
+            #screen-faculty .main-head p { line-height: 1.45; }
+            #screen-admin .card,
+            #screen-faculty .card { padding: 18px 14px; }
+            #screen-admin .info-grid,
+            #screen-faculty .info-grid { grid-template-columns: minmax(0, 1fr); }
+            #screen-admin .field-row,
+            #screen-faculty .field-row { grid-template-columns: minmax(0, 1fr); }
+            #screen-admin .modal-row,
+            #screen-faculty .modal-row { grid-template-columns: minmax(0, 1fr); }
+            #screen-admin .timetable-actions,
+            #screen-faculty .timetable-actions { flex-wrap: wrap; }
+            #screen-admin .btn,
+            #screen-faculty .btn { max-width: 100%; white-space: normal; }
+
+            /* Faculty approval rows keep text and actions inside the card width. */
+            #panel-manage #pending-list,
+            #panel-manage #all-list { min-width: 0; width: 100%; }
+
+            #panel-manage .req-row {
+                display: grid;
+                grid-template-columns: 40px minmax(0, 1fr);
+                align-items: start;
+                column-gap: 12px;
+                row-gap: 10px;
+                width: 100%;
+                min-width: 0;
+                padding: 14px 0;
+            }
+
+            #panel-manage .req-row > .avatar {
+                grid-column: 1;
+                grid-row: 1 / span 2;
+            }
+
+            #panel-manage .req-info {
+                grid-column: 2;
+                grid-row: 1;
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+
+            #panel-manage .req-meta {
+                min-width: 0;
+                overflow-wrap: anywhere;
+                word-break: normal;
+                line-height: 1.45;
+            }
+
+            #panel-manage .req-actions {
+                grid-column: 2;
+                grid-row: 2;
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+                align-items: center;
+                justify-content: start;
+                gap: 8px;
+                width: 100%;
+                min-width: 0;
+            }
+
+            #panel-manage #all-list .req-actions {
+                display: flex;
+                flex-wrap: wrap;
+            }
+
+            #panel-manage .req-actions .act-btn,
+            #panel-manage .req-actions .status-pill {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                min-width: 88px;
+                min-height: 36px;
+                max-width: 100%;
+                margin: 0;
+                text-align: center;
+                white-space: normal;
+            }
+        }
+
+        @media print {
+            body.print-faculty-schedule {
+                width: auto !important;
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                background: #fff !important;
+            }
+
+            body.print-faculty-schedule #faculty-schedule-section {
+                page: facultySchedulePrint;
+            }
+
+            body.print-faculty-schedule * {
+                visibility: hidden !important;
+            }
+
+            body.print-faculty-schedule .screen {
+                display: none !important;
+            }
+
+            body.print-faculty-schedule #screen-faculty,
+            body.print-faculty-schedule #screen-faculty.active {
+                display: block !important;
+                width: 100% !important;
+                min-height: 0 !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            body.print-faculty-schedule #screen-faculty .dash {
+                display: block !important;
+                width: 100% !important;
+                min-height: 0 !important;
+                height: auto !important;
+            }
+
+            body.print-faculty-schedule #screen-faculty .sidebar {
+                display: none !important;
+            }
+
+            body.print-faculty-schedule #screen-faculty .main {
+                display: block !important;
+                width: 100% !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+
+            body.print-faculty-schedule #screen-faculty .main > *:not(#faculty-schedule-section) {
+                display: none !important;
+            }
+
+            body.print-faculty-schedule #faculty-schedule-section {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                border: 0 !important;
+                box-shadow: none !important;
+                background: #fff !important;
+                page-break-after: auto;
+            }
+
+            body.print-faculty-schedule #faculty-schedule-section,
+            body.print-faculty-schedule #faculty-schedule-section * {
+                visibility: visible !important;
+            }
+
+            body.print-faculty-schedule #faculty-personal-print-button,
+            body.print-faculty-schedule #faculty-schedule-section .card-sub {
+                display: none !important;
+            }
+
+            body.print-faculty-schedule #faculty-schedule-section .timetable-header {
+                display: block !important;
+                margin: 0 0 8mm !important;
+            }
+
+            body.print-faculty-schedule #faculty-schedule-section .timetable-title {
+                margin: 0 0 3mm !important;
+                font-size: 18pt !important;
+            }
+
+            body.print-faculty-schedule #faculty-schedule-section .dashboard-meta-row {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 3mm 7mm !important;
+                margin: 0 !important;
+                font-size: 9pt !important;
+            }
+
+            body.print-faculty-schedule #faculty-schedule-section .dashboard-meta-text {
+                white-space: normal !important;
+            }
+
+            body.print-faculty-schedule #facultyPersonalSchedulePanel {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 !important;
+                overflow: visible !important;
+            }
+
+            body.print-faculty-schedule .faculty-personal-course-table {
+                width: 100% !important;
+                margin: 0 0 7mm !important;
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+
+            body.print-faculty-schedule .faculty-personal-course-table > div {
+                width: 100% !important;
+                min-width: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: #fff !important;
+            }
+
+            body.print-faculty-schedule .faculty-personal-course-table .section-label {
+                margin: 0 0 2mm !important;
+                font-size: 11pt !important;
+                color: #111827 !important;
+                break-after: avoid-page;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table {
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                font-size: 8pt !important;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table thead {
+                display: table-header-group;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table tr {
+                break-inside: avoid-page;
+                page-break-inside: avoid;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table th,
+            body.print-faculty-schedule .teacher-timetable-table td {
+                min-width: 0 !important;
+                padding: 2mm 1.5mm !important;
+                border: 0.5pt solid #9ca3af !important;
+                font-size: 8pt !important;
+                line-height: 1.2 !important;
+                overflow-wrap: anywhere !important;
+                word-break: normal !important;
+                white-space: normal !important;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table th {
+                background: #f1f5f9 !important;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table td {
+                background: #fff !important;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table .slot-block {
+                min-height: 0 !important;
+                gap: 1mm !important;
+            }
+
+            body.print-faculty-schedule .teacher-timetable-table .slot-meta {
+                font-size: 7pt !important;
+                line-height: 1.15 !important;
             }
         }
