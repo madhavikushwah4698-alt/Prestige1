@@ -2098,6 +2098,12 @@
             font-size: 14px;
         }
 
+        .bulk-invite-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
         /* Convertor tool */
         .conv-grid {
             display: flex;
@@ -2228,6 +2234,46 @@
         }
 
         @media (max-width: 860px) {
+            #screen-admin,
+            #screen-admin .dash,
+            #screen-admin .main {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin .panel,
+            #screen-admin .card {
+                box-sizing: border-box;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin .panel > *,
+            #screen-admin .card > *,
+            #screen-admin .main-head > *,
+            #screen-admin .field-row > *,
+            #screen-admin .time-grid > * {
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin .dashboard-timetable-grid,
+            #screen-admin .lab-timetable-grid,
+            #screen-admin .modal-content-scroll {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin .dashboard-timetable-grid,
+            #screen-admin .lab-timetable-grid {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
             #screen-admin .mobile-header-tools {
                 display: flex;
                 align-items: center;
@@ -2689,6 +2735,11 @@
 
         .manage-form-switch input {
             position: absolute;
+            width: 1px;
+            max-width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: 0;
             opacity: 0;
             pointer-events: none;
         }
@@ -3441,6 +3492,124 @@
         .mobile-header-tools { display: none; }
 
         @media (max-width: 860px) {
+            #screen-faculty,
+            #screen-faculty .dash,
+            #screen-faculty .main {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-faculty .panel,
+            #screen-faculty .card {
+                box-sizing: border-box;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-faculty .panel > *,
+            #screen-faculty .card > *,
+            #screen-faculty .main-head > * {
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-faculty .dashboard-timetable-grid,
+            #screen-faculty .modal-content-scroll,
+            #screen-faculty #facultyPersonalSchedulePanel,
+            #screen-faculty .faculty-personal-course-table {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-faculty .dashboard-timetable-shell {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-faculty .semester-selector,
+            #screen-faculty .section-selector {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+
+            #screen-faculty .semester-btn,
+            #screen-faculty .section-btn {
+                box-sizing: border-box;
+                min-width: 0;
+                max-width: 100%;
+            }
+
+            #screen-faculty .section-btn {
+                padding-right: 8px;
+                padding-left: 8px;
+            }
+
+            #screen-faculty .dashboard-timetable-grid,
+            #screen-faculty .modal-content-scroll {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            #screen-faculty .dashboard-meta-row {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0 12px;
+                width: 100%;
+                min-width: 0;
+            }
+
+            #screen-faculty .dashboard-meta-text {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                min-width: 0;
+                padding: 9px 0;
+                border-bottom: 1px solid var(--line);
+                white-space: normal;
+                overflow-wrap: anywhere;
+                line-height: 1.4;
+            }
+
+            #screen-faculty .dashboard-meta-text strong {
+                min-width: 0;
+                max-width: 100%;
+                overflow-wrap: anywhere;
+            }
+
+            #screen-faculty .dashboard-meta-text:last-child {
+                grid-column: 1 / -1;
+            }
+
+            #screen-faculty .faculty-workload-subject,
+            #screen-faculty .faculty-workload-subject > span {
+                min-width: 0;
+                max-width: 100%;
+            }
+
+            #screen-faculty .faculty-workload-subject > span {
+                overflow-wrap: anywhere;
+            }
+
+            #screen-faculty .info-grid,
+            #screen-faculty .info-item,
+            #screen-faculty .info-item .v {
+                min-width: 0;
+                max-width: 100%;
+            }
+
+            #screen-faculty .info-item .v {
+                overflow-wrap: anywhere;
+                word-break: break-word;
+            }
+
             #screen-faculty .mobile-faculty-header {
                 display: flex;
                 position: sticky;
@@ -3660,6 +3829,10 @@
                 overflow-x: hidden;
             }
 
+            #screen-faculty .main {
+                overflow-x: visible;
+            }
+
             #screen-admin .card,
             #screen-faculty .card { min-width: 0; }
 
@@ -3719,6 +3892,52 @@
             #screen-faculty .timetable-actions { flex-wrap: wrap; }
             #screen-admin .btn,
             #screen-faculty .btn { max-width: 100%; white-space: normal; }
+
+            #screen-admin .bulk-invite-actions {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+                width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin .bulk-invite-actions > .btn {
+                width: 100%;
+                min-width: 0;
+                max-width: 100%;
+            }
+
+            #screen-admin .lab-item {
+                flex-wrap: wrap;
+                align-items: flex-start;
+                min-width: 0;
+            }
+
+            #screen-admin .lab-item > div {
+                flex: 1 1 180px;
+                min-width: 0;
+                max-width: 100%;
+                overflow-wrap: anywhere;
+            }
+
+            #screen-admin .lab-item-meta,
+            #screen-admin .lab-reserved-subject,
+            #screen-admin .lab-reserved-meta {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+
+            #screen-admin .lab-item > button {
+                flex: 0 1 auto;
+                max-width: 100%;
+                margin-left: auto;
+            }
+
+            #screen-admin .lab-timetable-head > *,
+            #screen-admin #lab-timetable > * {
+                min-width: 0;
+                max-width: 100%;
+            }
 
             /* Faculty approval rows keep text and actions inside the card width. */
             #panel-manage #pending-list,
@@ -3782,6 +4001,190 @@
                 max-width: 100%;
                 margin: 0;
                 text-align: center;
+                white-space: normal;
+            }
+
+            /* Admin dashboard timetable controls and metadata */
+            #screen-admin #panel-dashboard .dashboard-timetable-shell {
+                min-width: 0;
+                padding: 10px;
+            }
+
+            #screen-admin #panel-dashboard .semester-selector {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+                width: 100%;
+            }
+
+            #screen-admin #panel-dashboard .semester-btn {
+                width: 100%;
+                min-width: 0;
+                min-height: 42px;
+                padding: 8px 6px;
+            }
+
+            #screen-admin #panel-dashboard .section-selector {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 8px;
+                width: 100%;
+            }
+
+            #screen-admin #panel-dashboard .section-btn {
+                min-width: 0;
+                min-height: 42px;
+                padding: 8px 4px;
+                white-space: normal;
+            }
+
+            #screen-admin #panel-dashboard .timetable-header {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 16px;
+                margin-bottom: 18px;
+            }
+
+            #screen-admin #panel-dashboard .timetable-header > div:first-child {
+                width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin #panel-dashboard .timetable-title {
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+
+            #screen-admin #dashboardTimetableMeta {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0 12px;
+                width: 100%;
+            }
+
+            #screen-admin #dashboardTimetableMeta .dashboard-meta-text {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                min-width: 0;
+                padding: 9px 0;
+                border-bottom: 1px solid var(--line);
+                white-space: normal;
+                overflow-wrap: anywhere;
+                line-height: 1.4;
+            }
+
+            #screen-admin #dashboardTimetableMeta .dashboard-meta-text strong {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+
+            #screen-admin #dashboardTimetableMeta .dashboard-meta-text:last-child {
+                grid-column: 1 / -1;
+            }
+
+            #screen-admin #panel-dashboard .timetable-actions {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                align-items: stretch;
+                gap: 8px;
+                width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin #panel-dashboard .timetable-actions > label {
+                grid-column: 1 / -1;
+                width: 100%;
+                min-width: 0;
+                margin-right: 0 !important;
+            }
+
+            #screen-admin #panel-dashboard .timetable-actions select {
+                flex: 1 1 auto;
+                width: auto;
+                min-width: 0;
+            }
+
+            #screen-admin #panel-dashboard .timetable-actions > button {
+                width: 100%;
+                min-width: 0;
+                min-height: 42px;
+                padding: 8px;
+                line-height: 1.3;
+                white-space: normal;
+            }
+
+            /* Admin Subject Management rows */
+            #screen-admin #panel-add-subject .subject-item {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 64px;
+                align-items: center;
+                gap: 4px 12px;
+                min-width: 0;
+                padding: 12px 0;
+            }
+
+            #screen-admin #panel-add-subject .subject-item-name {
+                grid-column: 1;
+                grid-row: 1;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                min-width: 0;
+                overflow-wrap: anywhere;
+                line-height: 1.4;
+            }
+
+            #screen-admin #panel-add-subject .subject-actions { display: contents; }
+
+            #screen-admin #panel-add-subject .subject-meta {
+                grid-column: 1;
+                grid-row: 2;
+                display: block;
+                min-width: 0;
+                color: var(--slate);
+                font-size: 13px;
+                line-height: 1.4;
+                overflow-wrap: anywhere;
+                white-space: normal;
+            }
+
+            #screen-admin #panel-add-subject .toggle-lab-btn {
+                grid-column: 2;
+                grid-row: 1 / span 2;
+                justify-self: end;
+            }
+
+            /* Admin View Faculty rows */
+            #screen-admin #panel-add-faculty .teacher-item {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 10px;
+                min-width: 0;
+                padding: 14px 0;
+            }
+
+            #screen-admin #panel-add-faculty .teacher-item-name {
+                min-width: 0;
+                line-height: 1.4;
+                overflow-wrap: anywhere;
+            }
+
+            #screen-admin #panel-add-faculty .teacher-actions {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+                width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin #panel-add-faculty .teacher-actions .btn-ghost,
+            #screen-admin #panel-add-faculty .teacher-actions .teacher-delete {
+                width: 100%;
+                min-width: 0;
+                min-height: 42px;
+                padding: 8px;
+                line-height: 1.3;
                 white-space: normal;
             }
         }
