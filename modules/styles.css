@@ -214,7 +214,7 @@
             font-size: 20px;
             font-family: 'Fraunces', serif;
             margin-bottom: 4px;
-            font-weight: 500;
+            font-weight: 400;
         }
 
         .split-form {
@@ -648,6 +648,12 @@
             max-height: 100vh;
         }
 
+        #screen-admin .main,
+        #screen-faculty .main {
+            display: flex;
+            flex-direction: column;
+        }
+
         .main-head {
             margin-bottom: 32px;
             display: flex;
@@ -950,6 +956,50 @@
         .subject-actions {
             display: flex;
             gap: 8px;
+        }
+
+        #screen-admin #panel-add-subject .subject-item {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            min-width: 0;
+            min-height: 56px;
+            padding: 10px 0;
+        }
+
+        #screen-admin #panel-add-subject .subject-info {
+            grid-column: 1;
+            min-width: 0;
+        }
+
+        #screen-admin #panel-add-subject .subject-group.main .subject-item-name {
+            display: block;
+            min-width: 0;
+            color: #14284B;
+            font-size: 16px;
+            font-weight: 400;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+
+        #screen-admin #panel-add-subject .subject-group.main .subject-meta {
+            display: inline-block;
+            color: #14284B;
+            font-size: 16px;
+            font-weight: 400;
+            line-height: 1.4;
+            white-space: nowrap;
+        }
+
+        #screen-admin #panel-add-subject .subject-actions {
+            display: inline-flex;
+            grid-column: 2;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            min-width: 0;
         }
 
         .subject-actions .btn-ghost {
@@ -3861,6 +3911,8 @@
             #screen-faculty .main {
                 width: 100%;
                 min-width: 0;
+                min-height: calc(100vh - 62px);
+                min-height: calc(100dvh - 62px);
                 max-height: none;
                 overflow-x: hidden;
             }
@@ -3928,6 +3980,20 @@
             #screen-faculty .timetable-actions { flex-wrap: wrap; }
             #screen-admin .btn,
             #screen-faculty .btn { max-width: 100%; white-space: normal; }
+
+            #screen-admin #panel-add-subject .subject-item {
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 6px;
+            }
+
+            #screen-admin #panel-add-subject .subject-group.main .subject-item-name {
+                font-size: 16px;
+                line-height: 1.35;
+            }
+
+            #screen-admin #panel-add-subject .subject-actions { gap: 5px; }
+
+            #screen-admin #panel-add-subject .subject-group.main .subject-meta { font-size: 16px; }
 
             #screen-admin .bulk-invite-actions {
                 display: grid;
@@ -4150,47 +4216,6 @@
                 white-space: normal;
             }
 
-            /* Admin Subject Management rows */
-            #screen-admin #panel-add-subject .subject-item {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) 64px;
-                align-items: center;
-                gap: 4px 12px;
-                min-width: 0;
-                padding: 12px 0;
-            }
-
-            #screen-admin #panel-add-subject .subject-item-name {
-                grid-column: 1;
-                grid-row: 1;
-                display: flex;
-                flex-wrap: wrap;
-                align-items: baseline;
-                min-width: 0;
-                overflow-wrap: anywhere;
-                line-height: 1.4;
-            }
-
-            #screen-admin #panel-add-subject .subject-actions { display: contents; }
-
-            #screen-admin #panel-add-subject .subject-meta {
-                grid-column: 1;
-                grid-row: 2;
-                display: block;
-                min-width: 0;
-                color: var(--slate);
-                font-size: 13px;
-                line-height: 1.4;
-                overflow-wrap: anywhere;
-                white-space: normal;
-            }
-
-            #screen-admin #panel-add-subject .toggle-lab-btn {
-                grid-column: 2;
-                grid-row: 1 / span 2;
-                justify-self: end;
-            }
-
             /* Admin View Faculty rows */
             #screen-admin #panel-add-faculty .teacher-item {
                 display: grid;
@@ -4409,5 +4434,308 @@
             body.print-faculty-schedule .teacher-timetable-table .slot-meta {
                 font-size: 7pt !important;
                 line-height: 1.15 !important;
+            }
+        }
+
+        .portal-footer {
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            margin-top: auto;
+            padding: 18px clamp(18px, 4vw, 42px) 14px;
+            border-top: 3px solid var(--brass);
+            border-radius: 10px 10px 0 0;
+            background: var(--ink-deep);
+            color: #fff;
+        }
+
+        .portal-footer-main {
+            display: grid;
+            grid-template-columns: minmax(0, .9fr) 1px minmax(0, 1.4fr);
+            align-items: center;
+            gap: clamp(18px, 3vw, 34px);
+        }
+
+        .portal-footer-brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-width: 0;
+        }
+
+        .portal-footer-crest {
+            display: grid;
+            flex: 0 0 48px;
+            width: 48px;
+            height: 48px;
+            place-items: center;
+            border: 1.5px solid var(--brass-light);
+            border-radius: 50%;
+            color: var(--brass-light);
+            font: 600 21px 'Fraunces', serif;
+        }
+
+        .portal-footer-institute {
+            color: #fff;
+            font: 600 clamp(19px, 2vw, 25px)/1.2 'Fraunces', serif;
+            letter-spacing: .01em;
+        }
+
+        .portal-footer-subtitle,
+        .portal-footer-label {
+            color: var(--brass-light);
+            font: 600 10px/1.5 'IBM Plex Mono', monospace;
+            letter-spacing: .18em;
+        }
+
+        .portal-footer-subtitle { margin-top: 6px; }
+
+        .portal-footer-divider {
+            align-self: stretch;
+            min-height: 96px;
+            background: linear-gradient(180deg, transparent, rgba(212, 169, 79, .7), transparent);
+        }
+
+        .portal-footer-developer { min-width: 0; }
+
+        .portal-footer-developer h2 {
+            margin: 7px 0 2px;
+            color: #fff;
+            font: 500 22px/1.25 'Fraunces', serif;
+        }
+
+        .portal-footer-designation {
+            margin: 0;
+            color: rgba(255, 255, 255, .72);
+            font-size: 13px;
+            font-weight: 400;
+        }
+
+        .portal-footer-contact {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 24px;
+            margin-top: 12px;
+        }
+
+        .portal-footer-contact a {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+            color: #fff;
+            font-size: 13px;
+            line-height: 1.5;
+            text-decoration: none;
+            overflow-wrap: anywhere;
+        }
+
+        .portal-footer-contact a:hover,
+        .portal-footer-contact a:focus-visible {
+            color: var(--brass-light);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .portal-footer-contact svg {
+            flex: 0 0 17px;
+            width: 17px;
+            height: 17px;
+            fill: none;
+            stroke: var(--brass-light);
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .portal-footer-copyright {
+            margin-top: 16px;
+            padding-top: 11px;
+            border-top: 1px solid rgba(212, 169, 79, .28);
+            color: rgba(255, 255, 255, .66);
+            font-size: 11.5px;
+            letter-spacing: .02em;
+            text-align: center;
+        }
+
+        @media (max-width: 700px) {
+            .portal-footer {
+                padding: 18px 18px 14px;
+            }
+
+            .portal-footer-main {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 15px;
+            }
+
+            .portal-footer-divider {
+                width: 100%;
+                min-height: 1px;
+                background: linear-gradient(90deg, transparent, rgba(212, 169, 79, .65), transparent);
+            }
+
+            .portal-footer-contact {
+                flex-direction: column;
+                gap: 9px;
+            }
+        }
+
+        #screen-faculty .welcome-banner {
+            flex-shrink: 0;
+        }
+        @media (max-width: 560px) {
+            #screen-admin #panel-add-subject .subject-group.main .subject-item {
+                grid-template-columns: minmax(0, 1fr) 64px;
+                align-items: center;
+                gap: 5px 10px;
+            }
+
+            #screen-admin #panel-add-subject .subject-group.main .subject-info {
+                grid-column: 1 / -1;
+                grid-row: 1;
+                width: 100%;
+            }
+
+            #screen-admin #panel-add-subject .subject-group.main .subject-item-name {
+                width: 100%;
+                overflow-wrap: normal;
+                word-break: normal;
+                hyphens: none;
+            }
+
+            #screen-admin #panel-add-subject .subject-group.main .subject-actions {
+                display: contents;
+            }
+
+            #screen-admin #panel-add-subject .subject-group.main .subject-meta {
+                grid-column: 1;
+                grid-row: 2;
+                min-width: 0;
+                white-space: normal;
+                overflow-wrap: normal;
+                word-break: normal;
+            }
+
+            #screen-admin #panel-add-subject .subject-group.main .toggle-lab-btn {
+                grid-column: 2;
+                grid-row: 2;
+                justify-self: end;
+                align-self: center;
+            }
+        }
+
+        /* Manage Form page width and responsive layout. */
+        #screen-admin #panel-manage-form {
+            --manage-form-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr);
+        }
+
+        #screen-admin #panel-manage-form .manage-form-shell {
+            width: 100%;
+            max-width: none;
+            min-width: 0;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-controls {
+            grid-template-columns: repeat(2, minmax(180px, 230px));
+            gap: 16px;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-recipient {
+            width: min(100%, 560px);
+            max-width: 560px;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-tabs {
+            width: min(100%, 920px);
+            grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .9fr) minmax(0, 1.45fr);
+            gap: 12px;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-table-head,
+        #screen-admin #panel-manage-form .manage-form-row {
+            grid-template-columns: var(--manage-form-columns);
+            column-gap: 8px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-table-head span:nth-child(2),
+        #screen-admin #panel-manage-form .manage-form-table-head span:nth-child(3) {
+            text-align: center;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-row {
+            align-items: center;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-subject,
+        #screen-admin #panel-manage-form .manage-form-count-group {
+            min-width: 0;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-actions {
+            justify-content: flex-start;
+            align-items: center;
+            flex-wrap: nowrap;
+            margin-top: 22px;
+            margin-bottom: 24px;
+        }
+
+        #screen-admin #panel-manage-form .manage-form-actions [data-app-settings-save-status] {
+            flex: 0 1 auto;
+            min-width: 0;
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 900px) {
+            #screen-admin #panel-manage-form .manage-form-controls {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 14px;
+            }
+
+            #screen-admin #panel-manage-form .manage-form-tabs {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 10px;
+            }
+
+            #screen-admin #panel-manage-form .manage-form-table-head {
+                display: none;
+            }
+
+            #screen-admin #panel-manage-form .manage-form-row {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 12px;
+            }
+
+            #screen-admin #panel-manage-form .manage-form-recipient {
+                width: 100%;
+                max-width: 560px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            #screen-admin #panel-manage-form .manage-form-controls {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 10px;
+            }
+
+            #screen-admin #panel-manage-form .manage-form-tabs {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            #screen-admin #panel-manage-form .manage-form-tab-wide {
+                grid-column: 1 / -1;
+            }
+
+            #screen-admin #panel-manage-form .manage-form-recipient,
+            #screen-admin #panel-manage-form .manage-form-faculty-picker,
+            #screen-admin #panel-manage-form .manage-form-faculty-toggle {
+                width: 100%;
+                min-width: 0;
+            }
+
+            #screen-admin #panel-manage-form .manage-form-actions {
+                flex-wrap: wrap;
+                gap: 8px;
             }
         }

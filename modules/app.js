@@ -3284,10 +3284,12 @@ let nextId = 3;
                             const buttonName = item.isLab ? item.name : baseName;
                             return `
                                 <div class="subject-item ${item.category === 'elective' ? 'elective' : item.category === 'placement' ? 'placement' : 'main'} ${item.isLab ? 'lab' : ''}">
-                                    <span class="subject-item-name">
-                                        ${escapeHtml(item.name)}${item.code ? ` (${escapeHtml(item.code)})` : ''}
-                                        ${item.isLab ? '<span class="lab-badge">LAB</span>' : ''}
-                                    </span>
+                                    <div class="subject-info">
+                                        <span class="subject-item-name">
+                                            ${escapeHtml(item.name)}${item.code ? ` (${escapeHtml(item.code)})` : ''}
+                                            ${item.isLab ? '<span class="lab-badge">LAB</span>' : ''}
+                                        </span>
+                                    </div>
                                     <div class="subject-actions">
                                         ${(item.course || item.semester) ? `<span class="subject-meta">${courseLabel}${semesterLabel}</span>` : ''}
                                         <button type="button" class="${labButtonClass}" aria-label="Toggle lab for ${escapeHtml(buttonName)}" data-name="${escapeHtml(buttonName)}" data-course="${escapeHtml(course)}" data-semester="${escapeHtml(semester)}" data-category="${escapeHtml(item.category || 'main')}" data-elective-type="${escapeHtml(item.electiveType || 'program')}" title="${labButtonLabel}"></button>
