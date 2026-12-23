@@ -1073,11 +1073,16 @@
                             </select>
                         </div>
                         <div class="modal-row" id="editSlotSingleTeacherRow">
-                            <label for="editSlotTeacher">Teacher</label>
-                            <select id="editSlotTeacher"
-                                style="padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--card);">
-                                <option value="">(Select teacher)</option>
-                            </select>
+                            <label for="editSlotTeacherSearch">Teacher</label>
+                            <div class="edit-slot-teacher-combobox" id="editSlotTeacherCombobox">
+                                <input type="hidden" id="editSlotTeacher" value="">
+                                <input id="editSlotTeacherSearch" class="edit-slot-teacher-search" type="text"
+                                    role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                    aria-controls="editSlotTeacherSuggestions" autocomplete="off"
+                                    placeholder="Select teacher" aria-label="Teacher">
+                                <div class="edit-slot-teacher-suggestions" id="editSlotTeacherSuggestions"
+                                    role="listbox" hidden></div>
+                            </div>
                         </div>
                         <div class="modal-row" id="editSlotSingleRoomRow">
                             <label for="editSlotRoom">P1 Lab Room</label>

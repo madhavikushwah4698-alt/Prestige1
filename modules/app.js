@@ -1390,6 +1390,9 @@ let nextId = 3;
         }
 
         const teacherRoster = [];
+        let editSlotTeacherSuggestionNames = [];
+        let editSlotTeacherMatches = [];
+        let editSlotTeacherActiveIndex = -1;
         let manualTeacherRoster = [];
         let subjectCatalog = [];
         let labCatalog = [];
@@ -5941,7 +5944,7 @@ let nextId = 3;
                 const primarySelectedOption = document.getElementById('editSlotSubject')?.selectedOptions?.[0];
                 if (primarySelectedOption?.dataset) primarySelectedOption.dataset.isLab = 'true';
             }
-            setElValue('editSlotTeacher', p1Assignment?.teacher || slotData.teacher || '');
+            setEditSlotTeacherValue(p1Assignment?.teacher || slotData.teacher || '');
             setElValue('editSlotSubject', subject);
             setElValue('editSlotRoom', p1Assignment?.room || slotData.room || '');
             setElValue('editSlotP2Teacher', p2Assignment?.teacher || '');
@@ -5958,6 +5961,7 @@ let nextId = 3;
 
         function closeDashboardEditModal(event) {
             if (event && event.target !== event.currentTarget) return;
+            closeEditSlotTeacherSuggestions();
             document.getElementById('dashboardEditModalBackdrop').classList.remove('active');
             dashboardTimetableEditing = null;
         }
@@ -6230,9 +6234,137 @@ let nextId = 3;
             if (el) el.value = value || '';
         }
 
-        // Populate the `editSlotTeacher` dropdown with current teachers
+        function initializeEditSlotTeacherCombobox() {
+            const input = document.getElementById('editSlotTeacherSearch');
+            const container = document.getElementById('editSlotTeacherCombobox');
+            const suggestions = document.getElementById('editSlotTeacherSuggestions');
+            if (!input || !container || !suggestions || input.dataset.comboboxBound) return;
+
+            input.addEventListener('focus', () => renderEditSlotTeacherSuggestions());
+            input.addEventListener('input', () => {
+                const selected = document.getElementById('editSlotTeacher');
+                if (selected) selected.value = '';
+                editSlotTeacherActiveIndex = -1;
+                renderEditSlotTeacherSuggestions();
+            });
+
+            input.addEventListener('keydown', event => {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    if (suggestions.hidden) renderEditSlotTeacherSuggestions();
+                    if (!editSlotTeacherMatches.length) return;
+                    const direction = event.key === 'ArrowDown' ? 1 : -1;
+                    editSlotTeacherActiveIndex = editSlotTeacherActiveIndex < 0
+                        ? (direction > 0 ? 0 : editSlotTeacherMatches.length - 1)
+                        : (editSlotTeacherActiveIndex + direction + editSlotTeacherMatches.length) % editSlotTeacherMatches.length;
+                    renderEditSlotTeacherSuggestions(false);
+                    return;
+                }
+
+                if (event.key === 'Enter' && !suggestions.hidden) {
+                    event.preventDefault();
+                    const targetIndex = editSlotTeacherActiveIndex >= 0
+                        ? editSlotTeacherActiveIndex
+                        : editSlotTeacherMatches.length === 1 ? 0 : -1;
+                    if (targetIndex >= 0) selectEditSlotTeacher(editSlotTeacherMatches[targetIndex]);
+                    return;
+                }
+
+                if (event.key === 'Escape') {
+                    closeEditSlotTeacherSuggestions();
+                    return;
+                }
+
+                if (event.key === 'Tab') closeEditSlotTeacherSuggestions();
+            });
+
+            suggestions.addEventListener('click', event => {
+                const option = event.target.closest('[data-edit-slot-teacher-index]');
+                if (!option) return;
+                const name = editSlotTeacherMatches[Number(option.dataset.editSlotTeacherIndex)];
+                if (name) selectEditSlotTeacher(name);
+            });
+
+            document.addEventListener('click', event => {
+                if (!container.contains(event.target)) closeEditSlotTeacherSuggestions();
+            });
+
+            input.dataset.comboboxBound = 'true';
+        }
+
+        function renderEditSlotTeacherSuggestions(resetActive = true) {
+            const input = document.getElementById('editSlotTeacherSearch');
+            const suggestions = document.getElementById('editSlotTeacherSuggestions');
+            const container = document.getElementById('editSlotTeacherCombobox');
+            if (!input || !suggestions || !container) return;
+            if (resetActive) editSlotTeacherActiveIndex = -1;
+
+            const term = input.value.trim().toLocaleLowerCase();
+            editSlotTeacherMatches = editSlotTeacherSuggestionNames.filter(name =>
+                name.toLocaleLowerCase().includes(term)
+            );
+
+            suggestions.innerHTML = editSlotTeacherMatches.length
+                ? editSlotTeacherMatches.map((name, index) => `
+                    <button type="button" class="edit-slot-teacher-option${index === editSlotTeacherActiveIndex ? ' active' : ''}"
+                        role="option" aria-selected="${index === editSlotTeacherActiveIndex}"
+                        id="editSlotTeacherOption${index}" data-edit-slot-teacher-index="${index}" tabindex="-1">
+                        ${escapeHtml(name)}
+                    </button>
+                `).join('')
+                : '<div class="edit-slot-teacher-no-results" role="option" aria-disabled="true">No faculty found</div>';
+
+            suggestions.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+            container.classList.add('is-open');
+            if (editSlotTeacherActiveIndex >= 0) {
+                input.setAttribute('aria-activedescendant', `editSlotTeacherOption${editSlotTeacherActiveIndex}`);
+                document.getElementById(`editSlotTeacherOption${editSlotTeacherActiveIndex}`)?.scrollIntoView({ block: 'nearest' });
+            } else {
+                input.removeAttribute('aria-activedescendant');
+            }
+        }
+
+        function closeEditSlotTeacherSuggestions() {
+            const input = document.getElementById('editSlotTeacherSearch');
+            const suggestions = document.getElementById('editSlotTeacherSuggestions');
+            const container = document.getElementById('editSlotTeacherCombobox');
+            if (suggestions) suggestions.hidden = true;
+            if (input) {
+                input.setAttribute('aria-expanded', 'false');
+                input.removeAttribute('aria-activedescendant');
+            }
+            container?.classList.remove('is-open');
+            editSlotTeacherActiveIndex = -1;
+        }
+
+        function selectEditSlotTeacher(name) {
+            const selected = document.getElementById('editSlotTeacher');
+            const input = document.getElementById('editSlotTeacherSearch');
+            if (!selected || !input) return;
+            selected.value = name;
+            input.value = name;
+            closeEditSlotTeacherSuggestions();
+        }
+
+        function setEditSlotTeacherValue(value) {
+            const selectedName = editSlotTeacherSuggestionNames.find(name => name === value) || '';
+            const selected = document.getElementById('editSlotTeacher');
+            const input = document.getElementById('editSlotTeacherSearch');
+            if (selected) selected.value = selectedName;
+            if (input) input.value = selectedName;
+            closeEditSlotTeacherSuggestions();
+        }
+
+        // Populate the Edit Slot teacher field and preserve the P2 select behavior.
         function populateEditSlotTeacherDropdown(targetId = 'editSlotTeacher') {
             syncApprovedFacultyNamesToTeacherRoster();
+            if (targetId === 'editSlotTeacher') {
+                editSlotTeacherSuggestionNames = Array.isArray(teacherRoster) ? [...teacherRoster] : [];
+                initializeEditSlotTeacherCombobox();
+                return;
+            }
+
             const sel = document.getElementById(targetId);
             if (!sel) return;
             sel.innerHTML = '';
@@ -6271,7 +6403,7 @@ let nextId = 3;
                 if (row) row.hidden = !isLab || isIndividualLab || isSharedAcrossBatches;
             });
             const p1SubjectLabel = document.querySelector('label[for="editSlotSubject"]');
-            const p1TeacherLabel = document.querySelector('label[for="editSlotTeacher"]');
+            const p1TeacherLabel = document.querySelector('label[for="editSlotTeacherSearch"]');
             const p1RoomLabel = document.querySelector('label[for="editSlotRoom"]');
             if (p1SubjectLabel) p1SubjectLabel.textContent = isSharedAcrossBatches ? 'Shared Lab Subject (P1 + P2)' : isLab && !isIndividualLab ? 'P1 Lab Subject' : 'Subject';
             if (p1TeacherLabel) p1TeacherLabel.textContent = isSharedAcrossBatches ? 'Shared Faculty (P1 + P2)' : isLab && !isIndividualLab ? 'P1 Teacher' : 'Teacher';
